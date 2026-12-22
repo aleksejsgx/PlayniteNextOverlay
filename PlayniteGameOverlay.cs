@@ -6,7 +6,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Windows.Input;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Models;
@@ -40,6 +42,15 @@ namespace PlayniteGameOverlay
         private int overlayGameProcessId = -1;       // game process detected by the overlay (FindRunningGameProcess)
         private int lastStartedProcessId = -1;       // OnGameStartedEventArgs.StartedProcessId
         private int foregroundPidBeforeOverlay = -1; // owner of the foreground window right before the overlay opened
+        private volatile bool isOverlayOpenForHook = false;
+        private volatile bool isAchListOpenForHook = false;
+
+        // Update checker (GitHub Releases, 24h cache)
+        private UpdateChecker updateChecker;
+        private UpdateCheckResult lastUpdateResult;
+        private UpdateCheckResult simulatedUpdateResult;
+        private int updateCheckInFlight = 0;
+        private int updateInstallInFlight = 0;
 
         // Achievement integrations
         // Preferred: "Playnite Achievements" (Justin Delano), read-only from its SQLite cache.
@@ -176,7 +187,7 @@ namespace PlayniteGameOverlay
             if (overlayWindow == null)
                 return;
 
-            if (overlayWindow.IsActive)
+            if (overlayWindow.IsOverlayOpen)
             {
                 // Log all controller actions
                 log($"Window Recieved {(pressed ? "Pressed" : "Released")}: {button} ({source})", "CTRL_INPUT");
@@ -185,7 +196,7 @@ namespace PlayniteGameOverlay
                 if (comboFired)
                 {
                     log($"Controller shortcut {Settings.ShortcutDisplayText} - hiding overlay", "CTRL_NAV");
-                    overlayWindow.Hide();
+                    overlayWindow.CloseToGame();
                     return;
                 }
 
@@ -228,7 +239,7 @@ namespace PlayniteGameOverlay
                         break;
                     case ControllerInput.B:
                         log("Button B pressed - Hiding overlay", "CTRL_NAV");
-                        overlayWindow.Hide();
+                        overlayWindow.CloseToGame();
                         break;
                 }
                 return;
@@ -242,8 +253,8 @@ namespace PlayniteGameOverlay
             var runningGame = playniteAPI.Database.Games.FirstOrDefault(g => g.IsRunning);
             if (runningGame != null)
             {
-                if (overlayWindow.IsVisible)
-                    overlayWindow.Hide();
+                if (overlayWindow.IsOverlayOpen)
+                    overlayWindow.CloseToGame();
                 else
                     ShowGameOverlay(runningGame);
             }
@@ -301,10 +312,236 @@ namespace PlayniteGameOverlay
 
             // Initialize global keyboard hook
             keyboardHook = new GlobalKeyboardHook();
-            keyboardHook.KeyPressed += OnKeyPressed;
+            keyboardHook.KeyFilter = OnGlobalKeyFilter;
 
             // Read XInput controllers ourselves (works in Desktop Mode and while a game is focused)
             StartControllerListener();
+
+            // Initialize update checker, clean up old downloaded packages, and run a silent background check if enabled
+            updateChecker = new UpdateChecker(GetPluginUserDataPath());
+            updateChecker.CleanupOldPackages();
+            if (Settings.CheckForUpdates)
+            {
+                Task.Delay(4000).ContinueWith(_ => CheckForUpdatesAsync(force: false));
+            }
+        }
+
+        private UpdateCheckResult EffectiveUpdateResult => simulatedUpdateResult ?? lastUpdateResult;
+
+        private void ApplyUpdateResultToUi(UpdateCheckResult result)
+        {
+            DispatchUi(() =>
+            {
+                try
+                {
+                    overlayWindow?.ViewModel?.SetUpdateStatus(result);
+                    Settings?.ApplyUpdateStatus(result);
+                }
+                catch (Exception ex)
+                {
+                    logger.Warn($"Error applying update status to UI: {ex.Message}");
+                }
+            });
+        }
+
+        public async Task CheckForUpdatesAsync(bool force)
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref updateCheckInFlight, 1, 0) != 0)
+                return;
+
+            if (updateChecker == null)
+                updateChecker = new UpdateChecker(GetPluginUserDataPath());
+
+            DispatchUi(() => Settings.SetCheckingUpdates(true, showProgressText: force));
+            try
+            {
+                var result = await updateChecker.CheckAsync(force: force).ConfigureAwait(false);
+                if (result.Success)
+                {
+                    lastUpdateResult = result;
+                    if (!result.IsUpdateAvailable)
+                        logger.Info($"Update check complete: up to date ({result.CurrentVersion}, latest {result.LatestVersion})");
+                    else
+                        logger.Info($"Update available: v{result.LatestVersion} (current v{result.CurrentVersion})");
+
+                    // Don't clobber an active simulated banner unless user explicitly forces a manual check
+                    if (force)
+                        simulatedUpdateResult = null;
+                    ApplyUpdateResultToUi(force ? lastUpdateResult : EffectiveUpdateResult);
+                }
+                else
+                {
+                    logger.Warn($"Update check failed: {result.Error}");
+                    if (force)
+                    {
+                        simulatedUpdateResult = null;
+                        bool keepOverlayBadge = lastUpdateResult != null &&
+                                                lastUpdateResult.Success &&
+                                                lastUpdateResult.IsUpdateAvailable;
+                        DispatchUi(() =>
+                        {
+                            try
+                            {
+                                Settings?.ApplyUpdateStatus(result);
+                                if (!keepOverlayBadge)
+                                    overlayWindow?.ViewModel?.SetUpdateStatus(result);
+                            }
+                            catch (Exception ex)
+                            {
+                                logger.Warn($"Error applying update status to UI: {ex.Message}");
+                            }
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Warn($"Unexpected error during update check: {ex.Message}");
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref updateCheckInFlight, 0);
+                DispatchUi(() => Settings.SetCheckingUpdates(false, showProgressText: false));
+            }
+        }
+
+        public async Task TestUpdateBannerAsync()
+        {
+            if (simulatedUpdateResult != null)
+            {
+                simulatedUpdateResult = null;
+                ApplyUpdateResultToUi(lastUpdateResult);
+                return;
+            }
+
+            if (updateChecker == null)
+                updateChecker = new UpdateChecker(GetPluginUserDataPath());
+
+            DispatchUi(() => Settings.SetCheckingUpdates(true));
+            try
+            {
+                var result = await updateChecker.CheckAsync(force: true, simulateBannerFromLatest: true).ConfigureAwait(false);
+                if (result.Success)
+                {
+                    simulatedUpdateResult = result;
+                    ApplyUpdateResultToUi(simulatedUpdateResult);
+                }
+                else
+                {
+                    ApplyUpdateResultToUi(result);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Warn($"Unexpected error during test update banner check: {ex.Message}");
+            }
+            finally
+            {
+                DispatchUi(() => Settings.SetCheckingUpdates(false));
+            }
+        }
+
+        public async Task InstallAvailableUpdateAsync(bool fromOverlay)
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref updateInstallInFlight, 1, 0) != 0)
+                return;
+
+            var info = EffectiveUpdateResult;
+            if (info == null || !info.Success || !info.IsUpdateAvailable)
+            {
+                System.Threading.Interlocked.Exchange(ref updateInstallInFlight, 0);
+                return;
+            }
+
+            if (updateChecker == null)
+                updateChecker = new UpdateChecker(GetPluginUserDataPath());
+
+            DispatchUi(() =>
+            {
+                Settings?.SetDownloadingUpdate(true, info.LatestVersion);
+                if (overlayWindow?.ViewModel != null)
+                    overlayWindow.ViewModel.IsDownloadingUpdate = true;
+            });
+
+            try
+            {
+                if (!info.HasPackage)
+                {
+                    var refreshed = await updateChecker.CheckAsync(force: true, simulateBannerFromLatest: info.IsSimulated).ConfigureAwait(false);
+                    if (refreshed.Success && refreshed.HasPackage)
+                    {
+                        if (info.IsSimulated)
+                            simulatedUpdateResult = refreshed;
+                        else
+                            lastUpdateResult = refreshed;
+                        info = refreshed;
+                    }
+                }
+
+                if (!info.HasPackage)
+                {
+                    logger.Warn($"No .pext package asset found for release v{info.LatestVersion}; opening release page.");
+                    if (fromOverlay)
+                        DispatchUi(() => overlayWindow?.Hide());
+                    OpenReleasePageFallback(info.ReleaseUrl);
+                    return;
+                }
+
+                string pextPath = await updateChecker.DownloadPackageAsync(info).ConfigureAwait(false);
+                logger.Info($"Downloaded validated update package: {pextPath}");
+
+                if (fromOverlay)
+                    DispatchUi(() => overlayWindow?.Hide());
+
+                string exeName = playniteAPI.ApplicationInfo.Mode == ApplicationMode.Fullscreen
+                    ? "Playnite.FullscreenApp.exe"
+                    : "Playnite.DesktopApp.exe";
+                string playniteExe = Path.Combine(playniteAPI.Paths.ApplicationPath, exeName);
+                if (!File.Exists(playniteExe))
+                    playniteExe = Path.Combine(playniteAPI.Paths.ApplicationPath, "Playnite.DesktopApp.exe");
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = playniteExe,
+                    Arguments = $"--installext \"{pextPath}\"",
+                    UseShellExecute = false
+                });
+
+                DispatchUi(() => Settings?.SetUpdateStatusMessage(
+                    Loc.Format("LOCPNO_Set_UpdateInstallerOpened", "Update v{0} downloaded. Confirm the Playnite prompt to install it.", info.LatestVersion)));
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"1-click update failed: {ex}");
+                DispatchUi(() => Settings?.SetUpdateStatusMessage(
+                    Loc.Format("LOCPNO_Set_UpdateDownloadFailed", "Automatic download failed ({0}). Opening the GitHub release page instead.", ex.Message)));
+                if (fromOverlay)
+                    DispatchUi(() => overlayWindow?.Hide());
+                OpenReleasePageFallback(info.ReleaseUrl);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref updateInstallInFlight, 0);
+                DispatchUi(() =>
+                {
+                    Settings?.SetDownloadingUpdate(false, info?.LatestVersion);
+                    if (overlayWindow?.ViewModel != null)
+                        overlayWindow.ViewModel.IsDownloadingUpdate = false;
+                });
+            }
+        }
+
+        private void OpenReleasePageFallback(string url)
+        {
+            try
+            {
+                string target = string.IsNullOrWhiteSpace(url) ? AppVersion.ReleasesUrl : url;
+                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                logger.Warn($"Error opening release page '{url}': {ex.Message}");
+            }
         }
 
         public void ReloadOverlay(OverlaySettings settings)
@@ -317,6 +554,7 @@ namespace PlayniteGameOverlay
             {
                 overlayWindow.UpdateGameOverlay(GameOverlayData);
             }
+            overlayWindow.ViewModel.SetUpdateStatus(EffectiveUpdateResult);
 
             // Set up show Playnite handler + achievement list events again
             WireOverlayWindow(overlayWindow);
@@ -327,6 +565,8 @@ namespace PlayniteGameOverlay
             window.OnShowPlayniteRequested += ShowPlaynite;
             window.AchievementListRequested += OnAchievementListRequested;
             window.AchievementListClosed += OnAchievementListClosed;
+            window.OverlayHidden += OnOverlayHidden;
+            window.UpdateInstallRequested += () => _ = InstallAvailableUpdateAsync(fromOverlay: true);
         }
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
@@ -377,10 +617,15 @@ namespace PlayniteGameOverlay
             logger.Info($"Achievement list opened for {game.Name}: {achievements.Count} achievements ({achievements.Count(a => a.IsUnlocked)} unlocked), loaded in {sw.ElapsedMilliseconds} ms");
 
             overlayWindow.OpenAchievementList(game.Name, achievements);
+            isAchListOpenForHook = true;
 
-            if (Settings.SuspendGameInOverlayViews)
+            if (suspender.HasSuspendedProcesses)
             {
-                overlayWindow.SetGamePauseStatus("Pausing game...");
+                overlayWindow.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_Paused", "Game paused"));
+            }
+            else if (Settings.SuspendGameInOverlayViews)
+            {
+                overlayWindow.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_Pausing", "Pausing game..."));
                 // Let the list render first, then freeze the game.
                 System.Windows.Application.Current.Dispatcher.BeginInvoke(
                     System.Windows.Threading.DispatcherPriority.Background,
@@ -395,8 +640,50 @@ namespace PlayniteGameOverlay
 
         private void OnAchievementListClosed()
         {
+            isAchListOpenForHook = false;
+            // If the overlay itself stays open and full-overlay pause is enabled, keep the game paused until the overlay hides.
+            if (Settings.SuspendGameWhileOverlayOpen && overlayWindow != null && overlayWindow.IsOverlayOpen)
+                return;
+
             suspender.ResumeAll("achievement list closed");
             suspendWatchdog?.Stop();
+        }
+
+        private void OnOverlayHidden()
+        {
+            isOverlayOpenForHook = false;
+            isAchListOpenForHook = false;
+            suspender.ResumeAll("overlay closed");
+            suspendWatchdog?.Stop();
+        }
+
+        private void SuspendGameWhileOverlayIsOpen(Game game)
+        {
+            try
+            {
+                if (overlayWindow == null || !overlayWindow.IsOverlayOpen)
+                    return;
+
+                string source;
+                var pids = GetGameProcessesToSuspend(game, out source);
+                if (pids.Count == 0)
+                {
+                    logger.Warn($"[Overlay suspend] No game process found for {game.Name}; the game keeps running.");
+                    return;
+                }
+
+                logger.Info($"[Overlay suspend] Pausing {game.Name} while overlay is open: candidate PIDs {string.Join(", ", pids)} (source: {source})");
+                int n = suspender.Suspend(pids, $"overlay open ({source})", playniteAPI.Paths.ApplicationPath);
+                if (n > 0)
+                {
+                    StartSuspendWatchdog();
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"[Overlay suspend] Unexpected error while pausing the game for overlay: {ex}");
+                suspender.ResumeAll("error while suspending for overlay");
+            }
         }
 
         private void SuspendGameForOverlayView(Game game)
@@ -415,7 +702,7 @@ namespace PlayniteGameOverlay
                 if (pids.Count == 0)
                 {
                     logger.Warn($"[Overlay suspend] No game process found for {game.Name}; the game keeps running.");
-                    overlayWindow.SetGamePauseStatus("Game not paused (process not found)");
+                    overlayWindow.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_NotFound", "Game not paused (process not found)"));
                     return;
                 }
 
@@ -423,19 +710,19 @@ namespace PlayniteGameOverlay
                 int n = suspender.Suspend(pids, $"achievement list open ({source})", playniteAPI.Paths.ApplicationPath);
                 if (n > 0)
                 {
-                    overlayWindow.SetGamePauseStatus("Game paused");
+                    overlayWindow.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_Paused", "Game paused"));
                     StartSuspendWatchdog();
                 }
                 else
                 {
-                    overlayWindow.SetGamePauseStatus("Game not paused (see log)");
+                    overlayWindow.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_SeeLog", "Game not paused (see log)"));
                 }
             }
             catch (Exception ex)
             {
                 logger.Error($"[Overlay suspend] Unexpected error while pausing the game: {ex}");
                 suspender.ResumeAll("error while suspending");
-                overlayWindow?.SetGamePauseStatus("Game not paused (error)");
+                overlayWindow?.SetGamePauseStatus(Loc.Get("LOCPNO_Pause_Error", "Game not paused (error)"));
             }
         }
 
@@ -506,9 +793,10 @@ namespace PlayniteGameOverlay
                         suspendWatchdog.Stop();
                         return;
                     }
-                    if (overlayWindow == null || !overlayWindow.IsVisible || !overlayWindow.IsAchievementListOpen)
+                    if (overlayWindow == null || !overlayWindow.IsOverlayOpen ||
+                        (!Settings.SuspendGameWhileOverlayOpen && !overlayWindow.IsAchievementListOpen))
                     {
-                        suspender.ResumeAll("watchdog: overlay view no longer open");
+                        suspender.ResumeAll("watchdog: overlay no longer open");
                         suspendWatchdog.Stop();
                     }
                 };
@@ -534,34 +822,87 @@ namespace PlayniteGameOverlay
 
         #endregion
 
-        private void OnKeyPressed(Keys key, bool altPressed)
+        private bool OnGlobalKeyFilter(Keys key, bool altPressed, bool shiftPressed)
         {
             // Alt + ` (backtick) to toggle overlay
             if (altPressed && key == Keys.Oem3)
             {
-                var runningGame = playniteAPI.Database.Games.FirstOrDefault(g => g.IsRunning);
-
-                if (runningGame != null)
+                DispatchUi(() =>
                 {
-                    if (overlayWindow.IsVisible)
-                        overlayWindow.Hide();
+                    var runningGame = playniteAPI.Database.Games.FirstOrDefault(g => g.IsRunning);
+                    if (runningGame != null)
+                    {
+                        if (overlayWindow.IsOverlayOpen)
+                            overlayWindow.CloseToGame();
+                        else
+                            ShowGameOverlay(runningGame);
+                    }
                     else
-                        ShowGameOverlay(runningGame);
-                }
-                else
+                    {
+                        ShowPlaynite();
+                    }
+                });
+                return true;
+            }
+
+            if (!isOverlayOpenForHook)
+                return false;
+
+            // Never intercept Alt chords (Alt+Tab, Alt+F4, NVIDIA shortcuts, etc.) or Ctrl chords.
+            if (altPressed || (Control.ModifierKeys & Keys.Control) == Keys.Control)
+                return false;
+
+            bool shouldHandle = false;
+            if (isAchListOpenForHook)
+            {
+                switch (key)
                 {
-                    ShowPlaynite();
+                    case Keys.Up:
+                    case Keys.Down:
+                    case Keys.Left:
+                    case Keys.Right:
+                    case Keys.PageUp:
+                    case Keys.PageDown:
+                    case Keys.Home:
+                    case Keys.End:
+                    case Keys.Tab:
+                    case Keys.H:
+                    case Keys.Back:
+                    case Keys.Escape:
+                        shouldHandle = true;
+                        break;
+                }
+            }
+            else
+            {
+                switch (key)
+                {
+                    case Keys.Up:
+                    case Keys.Down:
+                    case Keys.Left:
+                    case Keys.Right:
+                    case Keys.Return:
+                    case Keys.Space:
+                    case Keys.Back:
+                    case Keys.Escape:
+                        shouldHandle = true;
+                        break;
                 }
             }
 
-            // Escape: close the achievement list if open, otherwise hide the overlay
-            if (key == Keys.Escape && overlayWindow.IsVisible)
-            {
-                if (overlayWindow.IsAchievementListOpen)
-                    overlayWindow.CloseAchievementList();
-                else
-                    overlayWindow.Hide();
-            }
+            if (!shouldHandle)
+                return false;
+
+            DispatchUi(() => overlayWindow?.HandleGlobalKey(key, shiftPressed));
+            return true;
+        }
+
+        private static void DispatchUi(Action action)
+        {
+            var app = System.Windows.Application.Current;
+            if (app == null)
+                return;
+            app.Dispatcher.BeginInvoke(action);
         }
 
         public override void OnGameStarted(OnGameStartedEventArgs args)
@@ -574,6 +915,10 @@ namespace PlayniteGameOverlay
                 var gameOverlayData = CreateGameOverlayData(args.Game, args.StartedProcessId, gameStarted);
                 GameOverlayData = gameOverlayData;
                 overlayWindow.UpdateGameOverlay(gameOverlayData);
+                if (Settings.CheckForUpdates)
+                {
+                    _ = CheckForUpdatesAsync(force: false);
+                }
             }
             catch (Exception ex)
             {
@@ -593,17 +938,35 @@ namespace PlayniteGameOverlay
 
         private void ShowGameOverlay(Game game)
         {
-            //if (game == null) return;
-
-            // Remember who had the foreground before we take it (fallback for the game pause)
-            var fg = GetForegroundProcessId();
-            foregroundPidBeforeOverlay = (fg > 0 && fg != Process.GetCurrentProcess().Id) ? fg : -1;
+            // Capture foreground window before showing (used for monitor placement and pause fallback)
+            IntPtr fgHwnd = WindowHelper.GetForegroundWindow();
+            int fgPid = -1;
+            if (fgHwnd != IntPtr.Zero)
+            {
+                try
+                {
+                    uint pid;
+                    WindowHelper.GetWindowThreadProcessId(fgHwnd, out pid);
+                    fgPid = (int)pid;
+                }
+                catch { }
+            }
+            int selfPid = Process.GetCurrentProcess().Id;
+            foregroundPidBeforeOverlay = (fgPid > 0 && fgPid != selfPid) ? fgPid : -1;
+            IntPtr targetGameHwnd = (fgPid > 0 && fgPid != selfPid) ? fgHwnd : IntPtr.Zero;
 
             overlayGame = game;
             overlayGameProcessId = FindRunningGameProcess(game, null)?.Id ?? -1;
             var gameOverlayData = CreateGameOverlayData(game, overlayGameProcessId > 0 ? overlayGameProcessId : (int?)null, gameStarted);
             overlayWindow.UpdateGameOverlay(gameOverlayData);
-            overlayWindow.ShowOverlay();
+            overlayWindow.ShowOverlay(targetGameHwnd);
+            isOverlayOpenForHook = true;
+            isAchListOpenForHook = false;
+
+            if (Settings.SuspendGameWhileOverlayOpen)
+            {
+                SuspendGameWhileOverlayIsOpen(game);
+            }
         }
 
         private GameOverlayData CreateGameOverlayData(Game game, int? processId, DateTime StartTime)
@@ -1260,8 +1623,27 @@ namespace PlayniteGameOverlay
         private bool _showScreenshot = true;
         private bool _showInstantReplay = true;
 
+        // Fullscreen & focus behavior (1.0.5):
+        // KeepGameFocused: draw overlay via DWM with WS_EX_NOACTIVATE so fullscreen games (and RTX HDR)
+        // stay on screen without minimizing or waking Playnite's background music.
+        // SuspendGameWhileOverlayOpen: freeze the game while the overlay is open so gamepad navigation
+        // does not also control the game underneath.
+        private bool _keepGameFocused = true;
+        private bool _suspendGameWhileOverlayOpen = true;
+
         // Overlay views (achievement list now, screenshot gallery later): pause the game while open
         private bool _suspendGameInOverlayViews = true;
+
+        // Update checker (1.0.7): silent background check against GitHub Releases (24h cache)
+        private bool _checkForUpdates = true;
+        private bool _isCheckingUpdates;
+        private bool _isDownloadingUpdate;
+        private string _updateStatusText = string.Empty;
+        private bool _hasUpdateAvailable;
+        private string _availableUpdateVersion = string.Empty;
+        private string _availableUpdateUrl = AppVersion.ReleasesUrl;
+        private string _availableUpdateLabel = string.Empty;
+        private bool _isUpdateTestActive;
 
         // Shortcut and path properties.
         // Defaults are the NVIDIA App's standard keys. They are only used by a fresh install:
@@ -1345,13 +1727,13 @@ namespace PlayniteGameOverlay
             {
                 switch (ControllerShortcut)
                 {
-                    case ControllerShortcut.None: return "Off";
-                    case ControllerShortcut.Guide: return "Guide";
+                    case ControllerShortcut.None: return Loc.Get("LOCPNO_Shortcut_Off", "Off");
+                    case ControllerShortcut.Guide: return Loc.Get("LOCPNO_Shortcut_Guide", "Guide");
                     case ControllerShortcut.Custom:
                         var custom = CustomComboSelection();
                         return custom.Count >= 2
                             ? string.Join(" + ", custom.Select(ControllerComboButtons.ShortName))
-                            : "Start + Back (pick at least 2 buttons)";
+                            : Loc.Get("LOCPNO_Shortcut_CustomInvalid", "Start + Back (pick at least 2 buttons)");
                     default: return "Start + Back";
                 }
             }
@@ -1480,6 +1862,28 @@ namespace PlayniteGameOverlay
         }
 
         /// <summary>
+        /// Keep the running game focused using a non-activating DWM overlay (WS_EX_NOACTIVATE),
+        /// preventing fullscreen games from minimizing and preventing Playnite from regaining focus.
+        /// Default ON.
+        /// </summary>
+        public bool KeepGameFocused
+        {
+            get => _keepGameFocused;
+            set => SetValue(ref _keepGameFocused, value);
+        }
+
+        /// <summary>
+        /// Suspend (freeze) the running game's process(es) as soon as the overlay opens and resume
+        /// when the overlay closes, so gamepad input does not pass through to the game underneath.
+        /// Default ON.
+        /// </summary>
+        public bool SuspendGameWhileOverlayOpen
+        {
+            get => _suspendGameWhileOverlayOpen;
+            set => SetValue(ref _suspendGameWhileOverlayOpen, value);
+        }
+
+        /// <summary>
         /// Suspend (freeze) the running game's process(es) while a full-screen overlay view such as the
         /// achievement list is open; they are resumed when the view closes. Default ON.
         /// </summary>
@@ -1487,6 +1891,187 @@ namespace PlayniteGameOverlay
         {
             get => _suspendGameInOverlayViews;
             set => SetValue(ref _suspendGameInOverlayViews, value);
+        }
+
+        public bool CheckForUpdates
+        {
+            get => _checkForUpdates;
+            set => SetValue(ref _checkForUpdates, value);
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool IsCheckingUpdates
+        {
+            get => _isCheckingUpdates;
+            private set
+            {
+                SetValue(ref _isCheckingUpdates, value);
+                OnPropertyChanged(nameof(CanCheckUpdates));
+                OnPropertyChanged(nameof(CanInstallUpdate));
+            }
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool IsDownloadingUpdate
+        {
+            get => _isDownloadingUpdate;
+            private set
+            {
+                SetValue(ref _isDownloadingUpdate, value);
+                OnPropertyChanged(nameof(CanCheckUpdates));
+                OnPropertyChanged(nameof(CanInstallUpdate));
+            }
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool CanCheckUpdates => !_isCheckingUpdates && !_isDownloadingUpdate;
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool CanInstallUpdate => _hasUpdateAvailable && !_isCheckingUpdates && !_isDownloadingUpdate;
+
+        [Playnite.SDK.Data.DontSerialize]
+        public string UpdateStatusText
+        {
+            get => _updateStatusText;
+            private set => SetValue(ref _updateStatusText, value);
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool HasUpdateAvailable
+        {
+            get => _hasUpdateAvailable;
+            private set
+            {
+                SetValue(ref _hasUpdateAvailable, value);
+                OnPropertyChanged(nameof(CanInstallUpdate));
+            }
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public string AvailableUpdateUrl
+        {
+            get => _availableUpdateUrl;
+            private set => SetValue(ref _availableUpdateUrl, value);
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public string AvailableUpdateLabel
+        {
+            get => _availableUpdateLabel;
+            private set => SetValue(ref _availableUpdateLabel, value);
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public string InstallUpdateButtonText => string.IsNullOrWhiteSpace(_availableUpdateVersion)
+            ? string.Empty
+            : Loc.Format("LOCPNO_Set_InstallUpdate", "Update to v{0}", _availableUpdateVersion);
+
+        [Playnite.SDK.Data.DontSerialize]
+        public bool IsUpdateTestActive
+        {
+            get => _isUpdateTestActive;
+            private set
+            {
+                SetValue(ref _isUpdateTestActive, value);
+                OnPropertyChanged(nameof(TestUpdateBannerButtonText));
+            }
+        }
+
+        [Playnite.SDK.Data.DontSerialize]
+        public string TestUpdateBannerButtonText => _isUpdateTestActive
+            ? Loc.Get("LOCPNO_Set_ClearTestUpdateBanner", "Clear test banner")
+            : Loc.Get("LOCPNO_Set_TestUpdateBanner", "Test update banner");
+
+        private ICommand _checkUpdatesNowCommand;
+        [Playnite.SDK.Data.DontSerialize]
+        public ICommand CheckUpdatesNowCommand => _checkUpdatesNowCommand ?? (_checkUpdatesNowCommand = new RelayCommand(_ =>
+        {
+            if (plugin != null && CanCheckUpdates)
+                plugin.CheckForUpdatesAsync(force: true);
+        }));
+
+        private ICommand _installUpdateCommand;
+        [Playnite.SDK.Data.DontSerialize]
+        public ICommand InstallUpdateCommand => _installUpdateCommand ?? (_installUpdateCommand = new RelayCommand(_ =>
+        {
+            if (plugin != null && CanInstallUpdate)
+                plugin.InstallAvailableUpdateAsync(fromOverlay: false);
+        }));
+
+        private ICommand _testUpdateBannerCommand;
+        [Playnite.SDK.Data.DontSerialize]
+        public ICommand TestUpdateBannerCommand => _testUpdateBannerCommand ?? (_testUpdateBannerCommand = new RelayCommand(_ =>
+        {
+            if (plugin != null && CanCheckUpdates)
+                plugin.TestUpdateBannerAsync();
+        }));
+
+        public void SetCheckingUpdates(bool checking, bool showProgressText = true)
+        {
+            IsCheckingUpdates = checking;
+            if (checking && showProgressText)
+                UpdateStatusText = Loc.Get("LOCPNO_Set_CheckingUpdates", "Checking GitHub for updates...");
+        }
+
+        public void SetDownloadingUpdate(bool downloading, string version)
+        {
+            IsDownloadingUpdate = downloading;
+            if (downloading && !string.IsNullOrWhiteSpace(version))
+                UpdateStatusText = Loc.Format("LOCPNO_Set_DownloadingUpdate", "Downloading v{0}...", version);
+        }
+
+        public void SetUpdateStatusMessage(string message)
+        {
+            UpdateStatusText = message ?? string.Empty;
+        }
+
+        public void ApplyUpdateStatus(UpdateCheckResult result)
+        {
+            if (result == null)
+            {
+                IsUpdateTestActive = false;
+                HasUpdateAvailable = false;
+                _availableUpdateVersion = string.Empty;
+                OnPropertyChanged(nameof(InstallUpdateButtonText));
+                AvailableUpdateUrl = AppVersion.ReleasesUrl;
+                AvailableUpdateLabel = string.Empty;
+                UpdateStatusText = string.Empty;
+                return;
+            }
+
+            IsUpdateTestActive = result.IsSimulated && result.Success && result.IsUpdateAvailable;
+
+            if (!result.Success)
+            {
+                HasUpdateAvailable = false;
+                _availableUpdateVersion = string.Empty;
+                OnPropertyChanged(nameof(InstallUpdateButtonText));
+                AvailableUpdateLabel = string.Empty;
+                AvailableUpdateUrl = AppVersion.ReleasesUrl;
+                UpdateStatusText = Loc.Format("LOCPNO_Set_UpdateError", "Update check failed: {0}", result.Error ?? "unknown error");
+                return;
+            }
+
+            if (result.IsUpdateAvailable)
+            {
+                _availableUpdateVersion = result.LatestVersion ?? string.Empty;
+                OnPropertyChanged(nameof(InstallUpdateButtonText));
+                HasUpdateAvailable = true;
+                AvailableUpdateUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl) ? AppVersion.ReleasesUrl : result.ReleaseUrl;
+                AvailableUpdateLabel = Loc.Format("LOCPNO_Set_OpenRelease", "Open v{0} release", result.LatestVersion);
+                UpdateStatusText = result.IsSimulated
+                    ? Loc.Format("LOCPNO_Set_UpdateTestShown", "Test banner active (GitHub latest: v{0}).", result.LatestVersion)
+                    : Loc.Format("LOCPNO_Set_UpdateAvailable", "Update available: v{0}.", result.LatestVersion);
+            }
+            else
+            {
+                HasUpdateAvailable = false;
+                _availableUpdateVersion = string.Empty;
+                OnPropertyChanged(nameof(InstallUpdateButtonText));
+                AvailableUpdateLabel = string.Empty;
+                AvailableUpdateUrl = AppVersion.ReleasesUrl;
+                UpdateStatusText = Loc.Format("LOCPNO_Set_UpToDate", "Up to date (latest on GitHub: v{0}).", result.LatestVersion);
+            }
         }
 
         // Backup values for cancel operation
@@ -1513,7 +2098,10 @@ namespace PlayniteGameOverlay
         private bool _showInstantReplayBackup;
         private string _screenshotShortcutBackup;
         private string _instantReplayShortcutBackup;
+        private bool _keepGameFocusedBackup;
+        private bool _suspendGameWhileOverlayOpenBackup;
         private bool _suspendGameInOverlayViewsBackup;
+        private bool _checkForUpdatesBackup;
 
         // Parameterless constructor needed for serialization
         public OverlaySettings()
@@ -1619,9 +2207,12 @@ namespace PlayniteGameOverlay
                     ShowInstantReplay = false;
                 }
                 if (savedSettings.ShowBattery != null) ShowBattery = savedSettings.ShowBattery;
-                // Missing in configs written by <= 0.4.5.2 -> stays at its default (true) from the
+                // Missing in configs written by <= 1.0.4 -> stay at their defaults (true) from the
                 // parameterless constructor used by the JSON deserializer.
+                KeepGameFocused = savedSettings.KeepGameFocused;
+                SuspendGameWhileOverlayOpen = savedSettings.SuspendGameWhileOverlayOpen;
                 SuspendGameInOverlayViews = savedSettings.SuspendGameInOverlayViews;
+                CheckForUpdates = savedSettings.CheckForUpdates;
             }
         }
 
@@ -1655,7 +2246,10 @@ namespace PlayniteGameOverlay
             _showInstantReplayBackup = ShowInstantReplay;
             _screenshotShortcutBackup = ScreenshotShortcut;
             _instantReplayShortcutBackup = InstantReplayShortcut;
+            _keepGameFocusedBackup = KeepGameFocused;
+            _suspendGameWhileOverlayOpenBackup = SuspendGameWhileOverlayOpen;
             _suspendGameInOverlayViewsBackup = SuspendGameInOverlayViews;
+            _checkForUpdatesBackup = CheckForUpdates;
         }
 
         public void CancelEdit()
@@ -1688,7 +2282,10 @@ namespace PlayniteGameOverlay
             ShowInstantReplay = _showInstantReplayBackup;
             ScreenshotShortcut = _screenshotShortcutBackup;
             InstantReplayShortcut = _instantReplayShortcutBackup;
+            KeepGameFocused = _keepGameFocusedBackup;
+            SuspendGameWhileOverlayOpen = _suspendGameWhileOverlayOpenBackup;
             SuspendGameInOverlayViews = _suspendGameInOverlayViewsBackup;
+            CheckForUpdates = _checkForUpdatesBackup;
         }
 
         public void EndEdit()
@@ -1703,7 +2300,7 @@ namespace PlayniteGameOverlay
             errors = new List<string>();
             if (ControllerShortcut == ControllerShortcut.Custom && CustomComboSelection().Count < 2)
             {
-                errors.Add("Playnite Next Overlay: pick at least 2 different buttons for the custom controller combination.");
+                errors.Add(Loc.Get("LOCPNO_Err_CustomComboMin", "Playnite Next Overlay: pick at least 2 different buttons for the custom controller combination."));
             }
             return errors.Count == 0;
         }

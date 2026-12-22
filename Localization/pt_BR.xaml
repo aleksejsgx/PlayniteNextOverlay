@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Overlay main view -->
+    <sys:String x:Key="LOCPNO_ReturnToGame">Voltar ao jogo</sys:String>
+    <sys:String x:Key="LOCPNO_ShowPlaynite">Mostrar Playnite</sys:String>
+    <sys:String x:Key="LOCPNO_ExitGame">Sair do jogo</sys:String>
+    <sys:String x:Key="LOCPNO_AllTime">TOTAL</sys:String>
+    <sys:String x:Key="LOCPNO_ThisSession">ESTA SESSÃO</sys:String>
+    <sys:String x:Key="LOCPNO_RecentAchievement">CONQUISTA RECENTE</sys:String>
+    <sys:String x:Key="LOCPNO_ViewAll">VER TODAS &#x203A;</sys:String>
+    <sys:String x:Key="LOCPNO_AchievementsHeader">CONQUISTAS</sys:String>
+    <sys:String x:Key="LOCPNO_Back">Voltar</sys:String>
+    <sys:String x:Key="LOCPNO_SecretBadge">SECRETA</sys:String>
+    <sys:String x:Key="LOCPNO_VersionTooltip">Playnite Next Overlay - verifique as releases no GitHub para atualizações</sys:String>
+    <sys:String x:Key="LOCPNO_UpdateBadge">Atualização v{0}</sys:String>
+    <sys:String x:Key="LOCPNO_UpdateDownloading">Baixando atualização...</sys:String>
+    <sys:String x:Key="LOCPNO_UpdateBadgeTooltip">Uma nova versão está disponível no GitHub. Clique para baixar e instalar pelo Playnite.</sys:String>
+
+    <!-- Playtime & relative dates -->
+    <sys:String x:Key="LOCPNO_PlaytimeHour">{0} hora</sys:String>
+    <sys:String x:Key="LOCPNO_PlaytimeHours">{0} horas</sys:String>
+    <sys:String x:Key="LOCPNO_TimeDaysAgo">há {0} dias</sys:String>
+    <sys:String x:Key="LOCPNO_TimeHoursAgo">há {0} horas</sys:String>
+    <sys:String x:Key="LOCPNO_TimeRecently">recentemente</sys:String>
+    <sys:String x:Key="LOCPNO_UnlockedCountFormat">{0}/{1} conquistas desbloqueadas</sys:String>
+    <sys:String x:Key="LOCPNO_NoAchUnlockedTitle">Nenhuma conquista desbloqueada</sys:String>
+    <sys:String x:Key="LOCPNO_NoAchUnlockedDesc">Continue jogando para desbloquear conquistas</sys:String>
+    <sys:String x:Key="LOCPNO_NoAchAvailTitle">Nenhuma conquista disponível</sys:String>
+    <sys:String x:Key="LOCPNO_NoAchAvailDesc">Este jogo não possui conquistas registradas</sys:String>
+
+    <!-- Shortcut buttons -->
+    <sys:String x:Key="LOCPNO_Btn_Screenshot">Captura</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_Record">Gravar</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_InstantReplay">Replay instantâneo</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_RecentClip">Clipe recente</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_Stream">Transmissão</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_Performance">Desempenho</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_Captures">Capturas</sys:String>
+    <sys:String x:Key="LOCPNO_Btn_Browser">Navegador</sys:String>
+
+    <!-- Achievement list -->
+    <sys:String x:Key="LOCPNO_Ach_ConcealedDesc">Conquista secreta. A descrição permanece oculta até você desbloqueá-la ou pressionar Y ou H para revelá-la.</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_PercentOfPlayers">{0}% dos jogadores</sys:String>
+    <sys:String x:Key="LOCPNO_Rarity_Common">Comum</sys:String>
+    <sys:String x:Key="LOCPNO_Rarity_Uncommon">Incomum</sys:String>
+    <sys:String x:Key="LOCPNO_Rarity_Rare">Rara</sys:String>
+    <sys:String x:Key="LOCPNO_Rarity_VeryRare">Muito rara</sys:String>
+    <sys:String x:Key="LOCPNO_Rarity_UltraRare">Ultrarrara</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_Locked">Bloqueada</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_Unlocked">Desbloqueada</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_UnlockedDate">Desbloqueada {0}</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_Progress">Progresso {0}/{1}</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_Summary">{0} / {1} desbloqueadas</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_TabAll">Todas ({0})</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_TabUnlocked">Desbloqueadas ({0})</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_TabLocked">Bloqueadas ({0})</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_HideSecret">Ocultar descrições secretas ({0})</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_RevealSecret">Revelar descrições secretas ({0})</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_EmptyNone">Nenhum dado de conquista encontrado para este jogo.</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_EmptyUnlocked">Nenhuma conquista desbloqueada ainda.</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_EmptyLocked">Todas as conquistas desbloqueadas!</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_Showing">Mostrando {0} de {1}</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_HintController">Controle: direcional ou analógico para mover (segure para repetir). Esquerda e Direita mudam de página. LT e RT vão aos extremos. LB, RB ou X filtram. Y revela segredos. B volta.</sys:String>
+    <sys:String x:Key="LOCPNO_Ach_HintKeyboard">Teclado e mouse: setas, Page Up e Page Down, Home e End. Esquerda, Direita ou Tab filtram. H revela segredos. Esc ou Backspace voltam. Use a roda para rolar.</sys:String>
+
+    <!-- Pause statuses -->
+    <sys:String x:Key="LOCPNO_Pause_Pausing">Pausando jogo...</sys:String>
+    <sys:String x:Key="LOCPNO_Pause_Paused">Jogo pausado</sys:String>
+    <sys:String x:Key="LOCPNO_Pause_NotFound">Jogo não pausado (processo não encontrado)</sys:String>
+    <sys:String x:Key="LOCPNO_Pause_SeeLog">Jogo não pausado (veja o log)</sys:String>
+    <sys:String x:Key="LOCPNO_Pause_Error">Jogo não pausado (erro)</sys:String>
+
+    <!-- Shortcut text / validation -->
+    <sys:String x:Key="LOCPNO_Shortcut_Off">Desativado</sys:String>
+    <sys:String x:Key="LOCPNO_Shortcut_Guide">Guide</sys:String>
+    <sys:String x:Key="LOCPNO_Shortcut_CustomInvalid">Start + Back (escolha pelo menos 2 botões)</sys:String>
+    <sys:String x:Key="LOCPNO_Err_CustomComboMin">Playnite Next Overlay: escolha pelo menos 2 botões diferentes para a combinação personalizada.</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="LOCPNO_Set_CheckForUpdatesLink">Verificar atualizações</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CheckNow">Verificar agora</sys:String>
+    <sys:String x:Key="LOCPNO_Set_AutoCheckUpdates">Verificar atualizações no GitHub automaticamente (uma vez por dia)</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CheckingUpdates">Verificando atualizações no GitHub...</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpToDate">Atualizado (última no GitHub: v{0}).</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpdateAvailable">Atualização disponível: v{0}.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpdateTestShown">Aviso de teste ativo (última no GitHub: v{0}).</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpdateError">Falha ao verificar atualizações: {0}</sys:String>
+    <sys:String x:Key="LOCPNO_Set_OpenRelease">Abrir release v{0}</sys:String>
+    <sys:String x:Key="LOCPNO_Set_InstallUpdate">Atualizar para v{0}</sys:String>
+    <sys:String x:Key="LOCPNO_Set_DownloadingUpdate">Baixando v{0}...</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpdateInstallerOpened">Atualização v{0} baixada. Confirme a janela do Playnite para instalar.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_UpdateDownloadFailed">Falha no download automático ({0}). Abrindo a página da release no GitHub.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_TestUpdateBanner">Testar aviso de atualização</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ClearTestUpdateBanner">Limpar aviso de teste</sys:String>
+    <sys:String x:Key="LOCPNO_Set_TestUpdateBannerDesc">Apenas depuração: busca a release mais recente no GitHub e exibe o selo de atualização no overlay para testar antes da publicação.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ControllerShortcut">Atalho do controle:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CustomComboDesc">Combinação personalizada: segure os botões escolhidos juntos (escolha 2 ou 3).</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CurrentShortcut">Atalho atual:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CustomComboHint">Escolha uma combinação que Steam, Moonlight, Sunshine, outros overlays e seus jogos não usem, por exemplo LB + RB + Back. Evite A e B: no overlay eles também selecionam e fecham.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CloseBehavior">Comportamento ao fechar o jogo:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_GuideHint">Se você usar o botão Guide para abrir o overlay, desative sua detecção no Steam e no Playnite (a opção Mostrar Playnite ao pressionar o botão Guide).</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ControllerHint">O atalho do controle funciona no modo Desktop e Tela cheia, mesmo enquanto um jogo está em foco, e mostra/oculta o overlay. O suporte a Moonlight/Sunshine é experimental: feedback é bem-vindo.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_KeyboardHint">Atalho de teclado: Alt+` (geralmente a tecla logo à esquerda do 1).</sys:String>
+    <sys:String x:Key="LOCPNO_Set_CoverShape">Formato da capa:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_DebugMode">Ativar modo de depuração</sys:String>
+    <sys:String x:Key="LOCPNO_Set_DebugModeDesc">Mostra informações extras quando um jogo não fecha, habilita o botão de teste do aviso de atualização e grava logs detalhados.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_FullscreenSection">Tela cheia e pausa</sys:String>
+    <sys:String x:Key="LOCPNO_Set_KeepGameFocused">Manter o foco no jogo (ficar em tela cheia)</sys:String>
+    <sys:String x:Key="LOCPNO_Set_KeepGameFocusedDesc">Mostra o overlay via DWM sem roubar o foco do jogo, mantendo tela cheia e HDR ativos em vez de voltar para a área de trabalho (e mantendo a música do Playnite silenciada). Desative para usar o modo clássico se um jogo ocultar o overlay.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SuspendWhileOpen">Pausar o jogo enquanto o overlay estiver aberto</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SuspendWhileOpenDesc">Pausa o jogo assim que o overlay abre e retoma ao fechar, para que a navegação no controle não controle o jogo por baixo. Desative para jogos online/anti-cheat ou se houver falhas de áudio.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SuspendInViews">Pausar o jogo enquanto a lista de conquistas estiver aberta</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SuspendInViewsDesc">Usado quando a pausa completa do overlay está desativada: pausa o jogo apenas enquanto a lista de conquistas está aberta e retoma ao voltar, ocultar o overlay, sair do jogo ou fechar o Playnite.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ButtonsSection">Botões</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SendKeysIntro">Os atalhos usam sintaxe SendKeys: ^ é Ctrl, + é Shift e % é Alt. Adicione {WIN} para segurar a tecla Windows, que o SendKeys não envia sozinho. Veja a</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SendKeysLink">referência do SendKeys</sys:String>
+    <sys:String x:Key="LOCPNO_Set_SendKeysOutro">Um botão aparece apenas quando seu campo não está vazio. Uma instalação limpa usa as teclas padrão do NVIDIA App. Deixe a pasta de capturas vazia para abrir Vídeos e o navegador vazio para usar o padrão.</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowScreenshot">Mostrar botão Captura</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowRecord">Mostrar botão Gravar</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowInstantReplay">Mostrar botão Replay instantâneo</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowRecentClip">Mostrar botão Clipe recente</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowStream">Mostrar botão Transmissão</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowPerformance">Mostrar botão Desempenho</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowCaptures">Mostrar botão Capturas</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShowBrowser">Mostrar botão Navegador</sys:String>
+    <sys:String x:Key="LOCPNO_Set_ShortcutLabel">Atalho:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_FolderLabel">Pasta:</sys:String>
+    <sys:String x:Key="LOCPNO_Set_BrowserLabel">Navegador:</sys:String>
+
+    <!-- Enum labels -->
+    <sys:String x:Key="LOCPNO_Enum_ControllerShortcut_StartBack">Start + Back</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerShortcut_Guide">Botão Guide</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerShortcut_None">Desativado</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerShortcut_Custom">Combinação personalizada</sys:String>
+
+    <sys:String x:Key="LOCPNO_Enum_CloseBehavior_CloseWindow">Pedir para o jogo fechar</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_CloseBehavior_EndTask">Forçar fechamento do jogo</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_CloseBehavior_CloseAndEnd">Pedir e depois forçar</sys:String>
+
+    <sys:String x:Key="LOCPNO_Enum_AspectRatio_Portrait">Retrato</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_AspectRatio_Landscape">Paisagem</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_AspectRatio_Square">Quadrada</sys:String>
+
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_None">(nenhum)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_Start">Start / Menu</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_Back">Back / Visualizar</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_Guide">Guide</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_LeftShoulder">LB (botão superior esq.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_RightShoulder">RB (botão superior dir.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_LeftTrigger">LT (gatilho esq.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_RightTrigger">RT (gatilho dir.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_LeftStick">LS (clique analógico esq.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_RightStick">RS (clique analógico dir.)</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_A">A</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_B">B</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_X">X</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_Y">Y</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_DPadUp">Direcional Cima</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_DPadDown">Direcional Baixo</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_DPadLeft">Direcional Esquerda</sys:String>
+    <sys:String x:Key="LOCPNO_Enum_ControllerComboButton_DPadRight">Direcional Direita</sys:String>
+</ResourceDictionary>

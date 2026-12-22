@@ -10,11 +10,13 @@
         d:DataContext="{d:DesignInstance Type=local:OverlayWindowViewModel, IsDesignTimeCreatable=True}"
         x:Class="PlayniteGameOverlay.OverlayWindow"
         WindowStyle="None"
-        AllowsTransparency="True"
+        AllowsTransparency="False"
         Background="Transparent"
         Topmost="True"
         ResizeMode="NoResize"
-        WindowState="Maximized"
+        WindowState="Normal"
+        WindowStartupLocation="Manual"
+        ShowActivated="False"
         ShowInTaskbar="False" 
         av:DesignHeight="900" 
         av:DesignWidth="1600" 
@@ -140,7 +142,7 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                                 <Path Data="M10,17V14H3V10H10V7L15,12L10,17M10,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H10A2,2 0 0,1 8,20V18H10V20H19V4H10V6H8V4A2,2 0 0,1 10,2Z" 
                                       Fill="White" Width="24" Height="24" Stretch="Uniform" Margin="-3,0,18,0"/>
-                                <TextBlock Text="Return to Game" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource LOCPNO_ReturnToGame}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button.Content>
                         <Button.Resources>
@@ -165,6 +167,9 @@
                                         <Setter Property="Background" Value="#FF363636"/>
                                     </Trigger>
                                     <Trigger Property="IsFocused" Value="True">
+                                        <Setter Property="Background" Value="#FF363636"/>
+                                    </Trigger>
+                                    <Trigger Property="local:OverlayFocus.IsSelected" Value="True">
                                         <Setter Property="Background" Value="#FF363636"/>
                                     </Trigger>
                                 </Style.Triggers>
@@ -180,7 +185,7 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                                 <Path Data="M 53.760 28.496 C 33.560 33.609, 22.270 49.113, 11.485 86.552 C -1.871 132.917, -3.512 171.688, 7.418 182.618 C 16.377 191.577, 28.929 186.235, 46.444 166.008 C 62.325 147.668, 61.688 147.872, 105 147.265 C 154.990 146.565, 161.600 147.871, 172.538 160.607 C 189.871 180.789, 199.516 187.766, 208.662 186.735 C 216.030 185.904, 219.883 181.093, 222.732 169.164 C 224.636 161.195, 225.526 144.474, 224.201 141.570 C 223.682 140.432, 222.519 134.006, 221.617 127.291 C 219.719 113.165, 213.465 87.415, 208.356 72.695 C 199.166 46.216, 187.888 33.071, 170.465 28.533 C 161.863 26.292, 157.859 26.596, 142.413 30.662 C 129.121 34.161, 127.763 34.325, 112 34.345 C 96.501 34.365, 94.772 34.170, 83.500 31.129 C 69.024 27.224, 61.441 26.552, 53.760 28.496 M 157 61.709 C 149.546 64.450, 149.583 75.265, 157.055 77.869 C 164.461 80.451, 171.088 72.939, 167.509 66.018 C 165.420 61.978, 161.094 60.204, 157 61.709 M 37.840 74.887 C 21.794 85.062, 29.010 110, 48 110 C 59.143 110, 67 102.143, 67 91 C 67 79.736, 59.157 72, 47.736 72 C 43.562 72, 41.394 72.632, 37.840 74.887 M 132.923 84.923 C 128.823 89.023, 128.883 93.882, 133.077 97.411 C 136.757 100.507, 140.807 100.727, 144.253 98.016 C 149.230 94.101, 148.515 86.352, 142.909 83.453 C 138.733 81.293, 136.177 81.670, 132.923 84.923 M 174.923 84.923 C 172.928 86.918, 172 88.848, 172 91 C 172 94.937, 176.712 100, 180.376 100 C 189.075 100, 193.099 90.945, 187.077 84.923 C 183.147 80.993, 178.853 80.993, 174.923 84.923 M 153.923 105.923 C 148.967 110.879, 150.248 117.952, 156.580 120.598 C 159.544 121.836, 160.456 121.836, 163.420 120.598 C 169.752 117.952, 171.033 110.879, 166.077 105.923 C 162.147 101.993, 157.853 101.993, 153.923 105.923 M 0.370 153 C 0.370 158.775, 0.535 161.137, 0.737 158.250 C 0.939 155.363, 0.939 150.637, 0.737 147.750 C 0.535 144.863, 0.370 147.225, 0.370 153" 
                                       Fill="White" Width="28" Height="24" Stretch="Uniform" Margin="-2,0,15,0"/>
-                                <TextBlock Text="Show Playnite" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource LOCPNO_ShowPlaynite}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button.Content>
                         <Button.Resources>
@@ -205,6 +210,9 @@
                                         <Setter Property="Background" Value="#FF363636"/>
                                     </Trigger>
                                     <Trigger Property="IsFocused" Value="True">
+                                        <Setter Property="Background" Value="#FF363636"/>
+                                    </Trigger>
+                                    <Trigger Property="local:OverlayFocus.IsSelected" Value="True">
                                         <Setter Property="Background" Value="#FF363636"/>
                                     </Trigger>
                                 </Style.Triggers>
@@ -239,13 +247,16 @@
                                     <Trigger Property="IsFocused" Value="True">
                                         <Setter Property="Background" Value="#FF363636"/>
                                     </Trigger>
+                                    <Trigger Property="local:OverlayFocus.IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#FF363636"/>
+                                    </Trigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                             <Path Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" 
                                 Fill="White" Width="20" Height="20" Stretch="Uniform" Margin="2,0,17,0"/>
-                            <TextBlock Text="Exit Game" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource LOCPNO_ExitGame}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -331,8 +342,8 @@
                     </StackPanel>
 
                     <!-- Caption Labels - Left Aligned -->
-                    <TextBlock Grid.Column="0" Grid.Row="1" Text="ALL TIME" FontSize="9" Foreground="#80808080" HorizontalAlignment="Left" Margin="24,2,0,0"/>
-                    <TextBlock Grid.Column="2" Grid.Row="1" Text="THIS SESSION" FontSize="9" Foreground="#80808080" HorizontalAlignment="Left" Margin="24,2,0,0"/>
+                    <TextBlock Grid.Column="0" Grid.Row="1" Text="{DynamicResource LOCPNO_AllTime}" FontSize="9" Foreground="#80808080" HorizontalAlignment="Left" Margin="24,2,0,0"/>
+                    <TextBlock Grid.Column="2" Grid.Row="1" Text="{DynamicResource LOCPNO_ThisSession}" FontSize="9" Foreground="#80808080" HorizontalAlignment="Left" Margin="24,2,0,0"/>
                 </Grid>
             </Border>
 
@@ -367,6 +378,10 @@
                                 <Setter TargetName="PanelBorder" Property="Background" Value="#FF363636"/>
                                 <Setter TargetName="PanelBorder" Property="BorderBrush" Value="#D0FFFFFF"/>
                             </Trigger>
+                            <Trigger Property="local:OverlayFocus.IsSelected" Value="True">
+                                <Setter TargetName="PanelBorder" Property="Background" Value="#FF363636"/>
+                                <Setter TargetName="PanelBorder" Property="BorderBrush" Value="#D0FFFFFF"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
@@ -388,7 +403,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <Path Fill="#D0808080" Height="11" Width="12" Stretch="Uniform" Data="M0 0.75c0-0.414 0.336-0.75 0.75-0.75h2.885c0.019 0 0.037 0.001 0.056 0.002h6.621c0.018-0.001 0.036-0.002 0.054-0.002H13.25c0.414 0 0.75 0.336 0.75 0.75V3.635c0 1.859-1.396 3.392-3.197 3.609-0.447 1.369-1.614 2.413-3.053 2.686V12.5h2.615c0.414 0 0.75 0.336 0.75 0.75s-0.336 0.75-0.75 0.75H7.026c-0.009 0-0.017 0-0.026 0s-0.017 0-0.026 0H3.635c-0.414 0-0.75-0.336-0.75-0.75s0.336-0.75 0.75-0.75H6.25V9.93c-1.439-0.273-2.605-1.317-3.053-2.686C1.396 7.027 0 5.494 0 3.635V0.75ZM2.885 5.634V1.5H1.5v2.135c0 0.915 0.576 1.696 1.385 1.999ZM11.115 1.5v4.134c0.809-0.304 1.385-1.084 1.385-1.999V1.5h-1.385Z" Margin="0,0,5,-1"/>
-                            <TextBlock x:Name="LastAchievementLabel" Text="RECENT ACHIEVEMENT" FontSize="11" Foreground="#80808080"/>
+                            <TextBlock x:Name="LastAchievementLabel" Text="{DynamicResource LOCPNO_RecentAchievement}" FontSize="11" Foreground="#80808080"/>
                             <TextBlock Text="&#8226;" FontSize="11" Foreground="#60808080" Margin="4,0,4,0"/>
                             <TextBlock x:Name="LastAchievementDate" Text="{Binding LastAchievementTimeText}" FontSize="11" Foreground="#80808080"/>
                         </StackPanel>
@@ -402,7 +417,7 @@
                     </StackPanel>
 
                     <!-- "View all" hint -->
-                    <TextBlock Grid.Column="1" Text="VIEW ALL &#x203A;" FontSize="11" FontWeight="Bold" Foreground="#A0A0A0A0"
+                    <TextBlock Grid.Column="1" Text="{DynamicResource LOCPNO_ViewAll}" FontSize="11" FontWeight="Bold" Foreground="#A0A0A0A0"
                                HorizontalAlignment="Right" VerticalAlignment="Top"/>
                 </Grid>
             </Button>
@@ -416,7 +431,7 @@
             <Border Focusable="False" Background="#FF242424" CornerRadius="10" x:Name="ShortcutBar"
                     MinWidth="64" MinHeight="64" VerticalAlignment="Bottom" HorizontalAlignment="Left" 
                     BorderBrush="#80808080" BorderThickness="1,1,1,1" Padding="4,4,4,4" Margin="40,0,0,20" Visibility="{Binding ShowShortcutButtons, Converter={StaticResource BoolToVis}}">
-                <ItemsControl Focusable="False" ItemsSource="{Binding ShortcutButtons}">
+                <ItemsControl x:Name="ShortcutButtonsControl" Focusable="False" ItemsSource="{Binding ShortcutButtons}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
@@ -457,6 +472,10 @@
                                                             <Setter TargetName="border" Property="Background" Value="#FF363636"/>
                                                             <Setter Property="Opacity" Value="1"/>
                                                         </Trigger>
+                                                        <Trigger Property="local:OverlayFocus.IsSelected" Value="True">
+                                                            <Setter TargetName="border" Property="Background" Value="#FF363636"/>
+                                                            <Setter Property="Opacity" Value="1"/>
+                                                        </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Setter.Value>
@@ -481,6 +500,9 @@
                                                     <DataTrigger Binding="{Binding IsFocused, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
                                                         <Setter Property="Visibility" Value="Visible" />
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding (local:OverlayFocus.IsSelected), RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
@@ -492,10 +514,38 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <!-- Version (subtle, bottom-right): prompts users to check they run the latest release -->
-            <TextBlock x:Name="VersionLabel" Text="{x:Static local:AppVersion.Display}" ToolTip="Playnite Next Overlay - check GitHub Releases for updates"
-                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,8"
-                       FontSize="13" Foreground="#80FFFFFF" IsHitTestVisible="False" Focusable="False"/>
+            <!-- Version + optional update pill (bottom-right) -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,8">
+                <Button x:Name="UpdateBadgeButton"
+                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                        IsEnabled="{Binding CanInstallUpdate}"
+                        Command="{Binding OpenUpdateReleaseCommand}"
+                        Focusable="False"
+                        Cursor="Hand"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        ToolTip="{DynamicResource LOCPNO_UpdateBadgeTooltip}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="UpdatePill" Background="#33F59E0B" BorderBrush="#CCFBBF24" BorderThickness="1"
+                                    CornerRadius="9" Padding="9,2,9,2">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="6" Height="6" Fill="#FFFBBF24" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding UpdateBadgeText}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="#FFFDE68A" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="UpdatePill" Property="Background" Value="#55F59E0B"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <TextBlock x:Name="VersionLabel" Text="{x:Static local:AppVersion.Display}" ToolTip="{DynamicResource LOCPNO_VersionTooltip}"
+                           VerticalAlignment="Center" FontSize="13" Foreground="#80FFFFFF" IsHitTestVisible="False" Focusable="False"/>
+            </StackPanel>
             </Grid>
             <!-- end of MainLayer -->
 
@@ -523,7 +573,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Path Fill="#FFE0B040" Height="13" Width="14" Stretch="Uniform" VerticalAlignment="Center"
                                           Data="M0 0.75c0-0.414 0.336-0.75 0.75-0.75h2.885c0.019 0 0.037 0.001 0.056 0.002h6.621c0.018-0.001 0.036-0.002 0.054-0.002H13.25c0.414 0 0.75 0.336 0.75 0.75V3.635c0 1.859-1.396 3.392-3.197 3.609-0.447 1.369-1.614 2.413-3.053 2.686V12.5h2.615c0.414 0 0.750 0.336 0.75 0.75s-0.336 0.75-0.75 0.75H7.026c-0.009 0-0.017 0-0.026 0s-0.017 0-0.026 0H3.635c-0.414 0-0.75-0.336-0.75-0.75s0.336-0.75 0.75-0.75H6.25V9.93c-1.439-0.273-2.605-1.317-3.053-2.686C1.396 7.027 0 5.494 0 3.635V0.75ZM2.885 5.634V1.5H1.5v2.135c0 0.915 0.576 1.696 1.385 1.999ZM11.115 1.5v4.134c0.809-0.304 1.385-1.084 1.385-1.999V1.5h-1.385Z"/>
-                                    <TextBlock Text="ACHIEVEMENTS" FontSize="13" FontWeight="Bold" Foreground="#FF9A9A9A" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{DynamicResource LOCPNO_AchievementsHeader}" FontSize="13" FontWeight="Bold" Foreground="#FF9A9A9A" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding AchievementList.GameName}" FontSize="32" FontWeight="Bold" Foreground="White"
                                            TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
@@ -577,7 +627,7 @@
                                         <Border Style="{StaticResource AchHintBadge}">
                                             <TextBlock Text="B" Style="{StaticResource AchHintText}"/>
                                         </Border>
-                                        <TextBlock Text="Back" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource LOCPNO_Back}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
@@ -675,7 +725,7 @@
                                                     <InlineUIContainer BaselineAlignment="Center">
                                                         <Border Visibility="{Binding IsHidden, Converter={StaticResource BoolToVis}}" Background="#FF3A2F55"
                                                                 CornerRadius="4" Padding="6,1,6,1" Margin="8,0,0,0">
-                                                            <TextBlock Text="SECRET" FontSize="10" FontWeight="Bold" Foreground="#FFC8B8FF"/>
+                                                            <TextBlock Text="{DynamicResource LOCPNO_SecretBadge}" FontSize="10" FontWeight="Bold" Foreground="#FFC8B8FF"/>
                                                         </Border>
                                                     </InlineUIContainer>
                                                 </TextBlock>
@@ -736,9 +786,9 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <TextBlock FontSize="12" Foreground="#FF8A8A8A" TextWrapping="Wrap"
-                                           Text="Controller: D-pad or stick to move (hold to repeat). Left and Right page. LT and RT jump to the ends. LB, RB, or X filters. Y reveals secrets. B goes back."/>
+                                           Text="{DynamicResource LOCPNO_Ach_HintController}"/>
                                 <TextBlock FontSize="12" Foreground="#FF6A6A6A" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Text="Keyboard and mouse: arrow keys, Page Up and Page Down, Home and End. Left, Right, or Tab filters. H reveals secrets. Esc or Backspace goes back. Use the wheel to scroll."/>
+                                           Text="{DynamicResource LOCPNO_Ach_HintKeyboard}"/>
                             </StackPanel>
                             <Border Grid.Column="1" Visibility="{Binding HasGamePauseStatus, Converter={StaticResource BoolToVis}}"
                                     Background="#FF2C2C2C" CornerRadius="6" Padding="10,4,10,4" Margin="12,0,0,0" VerticalAlignment="Center">

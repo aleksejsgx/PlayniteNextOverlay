@@ -67,7 +67,7 @@ namespace PlayniteGameOverlay
         public static string DisplayDescription(AchievementData a, bool revealHidden)
         {
             if (IsConcealed(a, revealHidden))
-                return ConcealedDescription;
+                return Loc.Get("LOCPNO_Ach_ConcealedDesc", ConcealedDescription);
             return a.Description ?? string.Empty;
         }
 
@@ -76,7 +76,8 @@ namespace PlayniteGameOverlay
             string bucket = FormatRarityBucket(a.Rarity);
             if (a.GlobalPercentUnlocked.HasValue)
             {
-                var pct = a.GlobalPercentUnlocked.Value.ToString("0.#", CultureInfo.CurrentCulture) + "% of players";
+                string pctNum = a.GlobalPercentUnlocked.Value.ToString("0.#", CultureInfo.CurrentCulture);
+                var pct = Loc.Format("LOCPNO_Ach_PercentOfPlayers", "{0}% of players", pctNum);
                 return string.IsNullOrEmpty(bucket) ? pct : pct + "  \u00B7  " + bucket;
             }
             return bucket ?? string.Empty;
@@ -87,8 +88,11 @@ namespace PlayniteGameOverlay
             if (string.IsNullOrWhiteSpace(rarity)) return null;
             switch (rarity.Trim().ToLowerInvariant())
             {
-                case "ultrarare": return "Ultra Rare";
-                case "veryrare": return "Very Rare";
+                case "common": return Loc.Get("LOCPNO_Rarity_Common", "Common");
+                case "uncommon": return Loc.Get("LOCPNO_Rarity_Uncommon", "Uncommon");
+                case "rare": return Loc.Get("LOCPNO_Rarity_Rare", "Rare");
+                case "ultrarare": return Loc.Get("LOCPNO_Rarity_UltraRare", "Ultra Rare");
+                case "veryrare": return Loc.Get("LOCPNO_Rarity_VeryRare", "Very Rare");
                 default: return rarity.Trim();
             }
         }
@@ -107,15 +111,15 @@ namespace PlayniteGameOverlay
 
         public static string FormatStatus(AchievementData a)
         {
-            if (!a.IsUnlocked) return "Locked";
-            if (!a.UnlockDate.HasValue) return "Unlocked";
-            return "Unlocked " + a.UnlockDate.Value.ToString("g", CultureInfo.CurrentCulture);
+            if (!a.IsUnlocked) return Loc.Get("LOCPNO_Ach_Locked", "Locked");
+            if (!a.UnlockDate.HasValue) return Loc.Get("LOCPNO_Ach_Unlocked", "Unlocked");
+            return Loc.Format("LOCPNO_Ach_UnlockedDate", "Unlocked {0}", a.UnlockDate.Value.ToString("g", CultureInfo.CurrentCulture));
         }
 
         public static string FormatProgress(AchievementData a)
         {
             if (a.IsUnlocked || !a.ProgressDenom.HasValue || a.ProgressDenom.Value <= 0) return null;
-            return $"Progress {a.ProgressNum ?? 0}/{a.ProgressDenom.Value}";
+            return Loc.Format("LOCPNO_Ach_Progress", "Progress {0}/{1}", a.ProgressNum ?? 0, a.ProgressDenom.Value);
         }
 
         public static int Percent(int unlocked, int total)
@@ -284,20 +288,20 @@ namespace PlayniteGameOverlay
         public int HiddenLockedCount => all.Count(i => i.IsHidden && i.IsLocked);
         public bool HasHiddenLocked => HiddenLockedCount > 0;
         public int Percent => AchievementListLogic.Percent(UnlockedCount, TotalCount);
-        public string SummaryText => $"{UnlockedCount} / {TotalCount} unlocked";
+        public string SummaryText => Loc.Format("LOCPNO_Ach_Summary", "{0} / {1} unlocked", UnlockedCount, TotalCount);
         public string PercentText => $"{Percent}%";
 
-        public string AllTabText => $"All ({TotalCount})";
-        public string UnlockedTabText => $"Unlocked ({UnlockedCount})";
-        public string LockedTabText => $"Locked ({LockedCount})";
+        public string AllTabText => Loc.Format("LOCPNO_Ach_TabAll", "All ({0})", TotalCount);
+        public string UnlockedTabText => Loc.Format("LOCPNO_Ach_TabUnlocked", "Unlocked ({0})", UnlockedCount);
+        public string LockedTabText => Loc.Format("LOCPNO_Ach_TabLocked", "Locked ({0})", LockedCount);
 
         public bool IsFilterAll => filter == AchievementFilter.All;
         public bool IsFilterUnlocked => filter == AchievementFilter.Unlocked;
         public bool IsFilterLocked => filter == AchievementFilter.Locked;
 
         public string RevealHiddenText => RevealHidden
-            ? $"Hide secret descriptions ({HiddenLockedCount})"
-            : $"Reveal secret descriptions ({HiddenLockedCount})";
+            ? Loc.Format("LOCPNO_Ach_HideSecret", "Hide secret descriptions ({0})", HiddenLockedCount)
+            : Loc.Format("LOCPNO_Ach_RevealSecret", "Reveal secret descriptions ({0})", HiddenLockedCount);
 
         public bool IsEmpty => items.Count == 0;
 
@@ -305,17 +309,17 @@ namespace PlayniteGameOverlay
         {
             get
             {
-                if (TotalCount == 0) return "No achievement data found for this game.";
+                if (TotalCount == 0) return Loc.Get("LOCPNO_Ach_EmptyNone", "No achievement data found for this game.");
                 switch (filter)
                 {
-                    case AchievementFilter.Unlocked: return "No achievements unlocked yet.";
-                    case AchievementFilter.Locked: return "All achievements unlocked!";
+                    case AchievementFilter.Unlocked: return Loc.Get("LOCPNO_Ach_EmptyUnlocked", "No achievements unlocked yet.");
+                    case AchievementFilter.Locked: return Loc.Get("LOCPNO_Ach_EmptyLocked", "All achievements unlocked!");
                     default: return string.Empty;
                 }
             }
         }
 
-        public string ShowingText => $"Showing {items.Count} of {TotalCount}";
+        public string ShowingText => Loc.Format("LOCPNO_Ach_Showing", "Showing {0} of {1}", items.Count, TotalCount);
 
         public IList<AchievementListItem> Items
         {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.7 - 2026-12-22
+
+- **Stay in fullscreen / HDR without focus stealing:** new DWM non-activating overlay mode (`Keep the game focused (stay in fullscreen)`, enabled by default) renders on the game's monitor with `WS_EX_NOACTIVATE`, keeping fullscreen and HDR games on screen without dropping to the desktop or resuming Playnite's background music. Classic focus mode remains available as a toggle in settings.
+- **Pause the game while the overlay is open:** enabled by default, optionally pauses the running game as soon as the overlay opens (not only inside the achievement list) so controller navigation does not pass through to the game underneath. Virtual keyboard and gamepad selection now work independently of window focus.
+- **Automatic update notifications & 1-click `.pext` updates:** silent daily check against GitHub Releases (24-hour cache with offline persistence once an update is detected, plus a quiet re-check when a game starts after 24 hours). Shows a persistent clickable update badge in the overlay's bottom-right corner, **Check now** and **Update to vX.Y.Z** controls in settings, verified HTTPS `.pext` download and ZIP validation, and 1-click installation via Playnite's native extension installer prompt (falling back to the GitHub release page if download fails).
+- **6 UI languages:** full localization following Playnite's language setting — English (`en_US`), Italian (`it_IT`), Spanish (`es_ES`), French (`fr_FR`), German (`de_DE`), and Brazilian Portuguese (`pt_BR`).
+- **New add-on icon:** updated icon (Pad Viewfinder design).
+- **Settings layout cleanup:** disabled horizontal clipping and wrapped the custom controller combination selectors cleanly.
+
 ## 1.0.4 - 2026-10-24
 
 - Controller support in Desktop Mode. Start+Back (or Guide, if chosen in settings) now shows the overlay in Desktop Mode too, not only in Fullscreen Mode.

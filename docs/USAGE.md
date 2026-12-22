@@ -8,12 +8,12 @@
 | --- | --- |
 | Show or hide the overlay | Alt+` (backtick, usually the key just left of 1) |
 | Show or hide the overlay | Start + Back on a controller (View + Menu) |
-| While no game is running | The same shortcuts open Playnite in full screen |
+| While no game is running | The same shortcuts bring Playnite to the front in its current mode (Desktop or Fullscreen) |
 | Move around the overlay | D-pad or left stick, or the arrow keys |
 | Activate the focused item | A, or Enter |
 | Close the overlay | B, or Esc |
 
-The controller shortcut can be changed to the Guide (Xbox) button, or turned off, in settings.
+The controller shortcut can be changed to the Guide (Xbox) button, a custom combination of 2 or 3 buttons, or turned off, in settings.
 
 ## Achievement list
 
@@ -78,11 +78,18 @@ Stream starts empty, so its button stays hidden until you give it a shortcut. To
 - **Captures folder.** Leave it empty to open your Videos folder, where the NVIDIA App saves its captures (one folder per game). If your recorder saves somewhere else, type that folder instead.
 - **Browser.** Leave it empty to use your default browser, or type the path to a browser's `.exe`.
 
-## Pausing the game
+## Updates & languages
 
-"Pause the game while the achievement list is open" is on by default.
+- **Automatic updates.** By default, the extension checks GitHub Releases silently once per day (24-hour cache, keeping an already-detected update visible even offline, and quietly re-checking when a game starts after 24 hours). When a newer release exists, a persistent clickable badge appears in the bottom-right corner of the overlay, alongside **Check now** and **Update to vX.Y.Z** in settings. Clicking either downloads and validates the `.pext` over HTTPS and opens Playnite's native extension installer prompt (falling back to the GitHub release page if download fails).
+- **Languages.** The UI follows Playnite's language setting in 6 languages: English (`en_US`), Italian (`it_IT`), Spanish (`es_ES`), French (`fr_FR`), German (`de_DE`), and Brazilian Portuguese (`pt_BR`).
 
-While the list is open, the extension suspends the game's process. It resumes the game when you go back, hide the overlay, the game exits, Playnite closes, or the extension is unloaded.
+## Fullscreen & pausing the game
+
+- **"Keep the game focused (stay in fullscreen)"** is on by default. It renders the overlay via DWM (`WS_EX_NOACTIVATE`) on the game's monitor without stealing focus, keeping fullscreen and HDR games on screen instead of dropping to the desktop (and keeping Playnite's background music muted). Turn it off to fall back to classic focus mode if a game hides the overlay.
+- **"Pause the game while the overlay is open"** is on by default. It suspends the game as soon as the overlay opens and resumes it when you close the overlay, so gamepad navigation does not control the game underneath.
+- **"Pause the game while the achievement list is open"** is used when full-overlay pause is off.
+
+While paused, the extension suspends the game's process and resumes it when you go back, hide the overlay, the game exits, Playnite closes, or the extension is unloaded.
 
 This is a hard pause of the process, not the game's own pause menu, so:
 

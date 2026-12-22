@@ -63,9 +63,9 @@ namespace PlayniteGameOverlay
         {
             if (value is Enum enumValue)
             {
-                return GetEnumDescription(enumValue);
+                return Loc.GetEnum(enumValue);
             }
-            if(value != null)
+            if (value != null)
             {
                 return value.ToString();
             }

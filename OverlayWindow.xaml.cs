@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -10,6 +14,23 @@ using Playnite.SDK.Events;
 
 namespace PlayniteGameOverlay
 {
+    /// <summary>
+    /// Attached selection state used to highlight the active overlay button even when the overlay
+    /// window is non-activating (WS_EX_NOACTIVATE) and therefore has no WPF keyboard focus.
+    /// </summary>
+    public static class OverlayFocus
+    {
+        public static readonly DependencyProperty IsSelectedProperty =
+            DependencyProperty.RegisterAttached(
+                "IsSelected",
+                typeof(bool),
+                typeof(OverlayFocus),
+                new PropertyMetadata(false));
+
+        public static bool GetIsSelected(DependencyObject obj) => (bool)obj.GetValue(IsSelectedProperty);
+        public static void SetIsSelected(DependencyObject obj, bool value) => obj.SetValue(IsSelectedProperty, value);
+    }
+
     public partial class OverlayWindow : Window
     {
         private readonly Logger _logger;
@@ -28,6 +49,14 @@ namespace PlayniteGameOverlay
         OverlaySettings Settings;
 
         public bool Active = false;
+        public bool IsOverlayOpen => Active && IsVisible;
+
+        private Button _selectedButton;
+        private int _lastShortcutIndex = 0;
+        private HwndSource _hwndSource;
+        private IntPtr _targetGameHwnd = IntPtr.Zero;
+
+        private bool KeepGameFocused => Settings?.KeepGameFocused ?? true;
 
         public OverlayWindowViewModel ViewModel { get; private set; }
 
@@ -36,6 +65,17 @@ namespace PlayniteGameOverlay
             InitializeComponent();
 
             Settings = settings;
+
+            // DWM composition (AllowsTransparency=False + full glass frame) so the overlay
+            // composites over fullscreen games via DWM instead of a heavy layered window.
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(0),
+                GlassFrameThickness = WindowChrome.GlassFrameCompleteThickness,
+                UseAeroCaptionButtons = false
+            });
+            this.SourceInitialized += OverlayWindow_SourceInitialized;
 
             _logger = new Logger(settings?.DebugMode ?? false);
             _gameStateManager = new GameStateManager(_logger);
@@ -47,8 +87,8 @@ namespace PlayniteGameOverlay
 
             // Connect ViewModel events to handlers
             ViewModel.HideOverlayRequested += () => {
+                this.Hide();
                 FocusGameWindow();
-                this.Hide(); 
             };
             ViewModel.ShowPlayniteRequested += (fullscreen) => {
                 this.Hide();
@@ -61,14 +101,12 @@ namespace PlayniteGameOverlay
             ViewModel.ExecuteShortcutRequested += ExecuteShortcut;
             ViewModel.OpenAchievementListRequested += () => AchievementListRequested?.Invoke();
             ViewModel.CloseAchievementListRequested += CloseAchievementList;
+            ViewModel.InstallUpdateRequested += () => UpdateInstallRequested?.Invoke();
             ViewModel.AchievementList.ItemsReplaced += OnAchievementItemsReplaced;
 
             // Hold-to-repeat for D-pad / stick scrolling in the achievement list
             listRepeatTimer = new DispatcherTimer(DispatcherPriority.Input);
             listRepeatTimer.Tick += ListRepeatTimer_Tick;
-
-            // Set the window to fullscreen
-            this.WindowState = WindowState.Maximized;
 
             // Initialize and start the clock timer
             clockTimer = new DispatcherTimer();
@@ -85,6 +123,41 @@ namespace PlayniteGameOverlay
             ViewModel.DebugVisible = settings?.DebugMode ?? false;
             ViewModel.AspectRatio = settings?.AspectRatio ?? AspectRatio.Portrait;
             ViewModel.InitializeShortcutButtons(settings);
+        }
+
+        private void OverlayWindow_SourceInitialized(object sender, EventArgs e)
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+
+            _hwndSource = HwndSource.FromHwnd(hwnd);
+            if (_hwndSource != null)
+            {
+                if (_hwndSource.CompositionTarget != null)
+                    _hwndSource.CompositionTarget.BackgroundColor = Colors.Transparent;
+                _hwndSource.AddHook(WndProc);
+            }
+
+            WindowHelper.ApplyDwmTransparency(hwnd);
+            WindowHelper.ApplyOverlayWindowStyles(hwnd, KeepGameFocused);
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WindowHelper.WM_MOUSEACTIVATE && KeepGameFocused)
+            {
+                // Allow mouse clicks on overlay controls without ever taking foreground focus from the game.
+                handled = true;
+                return new IntPtr(WindowHelper.MA_NOACTIVATE);
+            }
+
+            if (msg == WindowHelper.WM_DWMCOMPOSITIONCHANGED)
+            {
+                WindowHelper.ApplyDwmTransparency(hwnd);
+            }
+
+            return IntPtr.Zero;
         }
 
         private void InitializeBatteryDisplay()
@@ -156,23 +229,37 @@ namespace PlayniteGameOverlay
         // game window has regained focus (for example an NVIDIA App hotkey).
         private const int KbdShortcutDelayMs = 200;
 
+        public void CloseToGame()
+        {
+            this.Hide();
+            FocusGameWindow();
+        }
+
         private void FocusGameWindow()
         {
             try
             {
+                IntPtr gameHwnd = IntPtr.Zero;
                 if (ViewModel.IsGameRunning)
                 {
                     var proc = FindProcessById(ViewModel.ProcessId);
                     if (proc != null && proc.MainWindowHandle != IntPtr.Zero)
+                        gameHwnd = proc.MainWindowHandle;
+                }
+                if (gameHwnd == IntPtr.Zero)
+                    gameHwnd = _targetGameHwnd;
+
+                if (gameHwnd != IntPtr.Zero)
+                {
+                    // In non-activating mode the game normally kept focus; avoid redundant SetForegroundWindow calls.
+                    if (KeepGameFocused && !WindowHelper.IsIconic(gameHwnd) && WindowHelper.GetForegroundWindow() == gameHwnd)
+                        return;
+
+                    if (WindowHelper.IsIconic(gameHwnd))
                     {
-                        // Restore the window if it's minimized
-                        if (WindowHelper.IsIconic(proc.MainWindowHandle))
-                        {
-                            WindowHelper.ShowWindow(proc.MainWindowHandle, WindowHelper.SW_RESTORE);
-                        }
-                        // Bring the game window to the front
-                        WindowHelper.SetForegroundWindow(proc.MainWindowHandle);
+                        WindowHelper.ShowWindow(gameHwnd, WindowHelper.SW_RESTORE);
                     }
+                    WindowHelper.SetForegroundWindow(gameHwnd);
                 }
             }
             catch (Exception ex)
@@ -225,8 +312,9 @@ namespace PlayniteGameOverlay
             };
         }
 
-        public void ShowOverlay()
+        public void ShowOverlay(IntPtr targetGameHwnd = default(IntPtr))
         {
+            _targetGameHwnd = targetGameHwnd;
             Active = true;
             // Resume timers and immediately update
             ResumeTimers();
@@ -238,14 +326,47 @@ namespace PlayniteGameOverlay
             // Show the window
             Dispatcher.Invoke(() =>
             {
-                this.Show();
-                // Activate the window to bring it to the foreground and set focus
-                this.Activate();
-                ForceFocusOverlay();
-                // Set focus to first button when showing overlay
-                ReturnToGameButton.Focus();
-            });
+                bool noActivate = KeepGameFocused;
+                this.ShowActivated = !noActivate;
 
+                // Ensure handle exists so WS_EX_NOACTIVATE, DWM glass and monitor bounds are set before first paint.
+                IntPtr hwnd = new WindowInteropHelper(this).EnsureHandle();
+                WindowHelper.ApplyOverlayWindowStyles(hwnd, noActivate);
+                WindowHelper.ApplyDwmTransparency(hwnd);
+
+                ApplyMonitorDipBounds(hwnd, targetGameHwnd);
+
+                this.Show();
+                WindowHelper.PositionOverlayOnMonitor(hwnd, targetGameHwnd, noActivate);
+
+                if (!noActivate)
+                {
+                    this.Activate();
+                    ForceFocusOverlay();
+                }
+
+                // Select the first button when showing overlay
+                SelectButton(ReturnToGameButton);
+            });
+        }
+
+        private void ApplyMonitorDipBounds(IntPtr overlayHwnd, IntPtr targetGameHwnd)
+        {
+            if (!WindowHelper.TryGetMonitorRect(targetGameHwnd, out WindowHelper.RECT rc))
+                return;
+
+            Matrix fromDevice = Matrix.Identity;
+            var source = HwndSource.FromHwnd(overlayHwnd);
+            if (source?.CompositionTarget != null)
+                fromDevice = source.CompositionTarget.TransformFromDevice;
+
+            Point topLeft = fromDevice.Transform(new Point(rc.Left, rc.Top));
+            Point bottomRight = fromDevice.Transform(new Point(rc.Right, rc.Bottom));
+
+            this.Left = topLeft.X;
+            this.Top = topLeft.Y;
+            this.Width = Math.Max(1, bottomRight.X - topLeft.X);
+            this.Height = Math.Max(1, bottomRight.Y - topLeft.Y);
         }
 
         public void ForceFocusOverlay()
@@ -304,18 +425,26 @@ namespace PlayniteGameOverlay
 
         protected override void OnClosed(EventArgs e)
         {
+            if (_hwndSource != null)
+            {
+                _hwndSource.RemoveHook(WndProc);
+                _hwndSource = null;
+            }
+
             // Close the achievement list first so the plugin resumes a suspended game
             CloseAchievementList();
 
             // Stop timers
             PauseTimers();
 
+            OverlayHidden?.Invoke();
+
             base.OnClosed(e);
         }
 
         public new void Hide()
         {
-            // Hiding the overlay always closes the achievement list (-> game is resumed)
+            // Hiding the overlay always closes the achievement list
             CloseAchievementList();
 
             Active = false;
@@ -325,8 +454,12 @@ namespace PlayniteGameOverlay
             // Call base Hide method
             Dispatcher.Invoke(() =>
             {
+                SelectButton(null);
                 base.Hide();
             });
+
+            // Notify plugin synchronously after hiding so any suspended game resumes before shortcuts/close run
+            OverlayHidden?.Invoke();
         }
 
         // Navigation methods for the OverlayWindow class
@@ -354,44 +487,143 @@ namespace PlayniteGameOverlay
             }
         }
 
-        // Focus navigation methods for controller support
+        private void SelectButton(Button button)
+        {
+            if (_selectedButton != null)
+                OverlayFocus.SetIsSelected(_selectedButton, false);
+
+            _selectedButton = button;
+
+            if (_selectedButton != null)
+            {
+                OverlayFocus.SetIsSelected(_selectedButton, true);
+                if (!KeepGameFocused && IsActive)
+                    _selectedButton.Focus();
+            }
+        }
+
+        private List<Button> GetLeftColumnButtons()
+        {
+            var list = new List<Button> { ReturnToGameButton, ShowPlayniteButton, CloseGameButton };
+            if (AchievementPanel != null && AchievementPanel.Visibility == Visibility.Visible)
+                list.Add(AchievementPanel);
+            return list;
+        }
+
+        private List<Button> GetShortcutButtons()
+        {
+            var result = new List<Button>();
+            if (ShortcutButtonsControl == null || !ViewModel.ShowShortcutButtons)
+                return result;
+
+            ShortcutButtonsControl.UpdateLayout();
+            int count = ShortcutButtonsControl.Items.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var container = ShortcutButtonsControl.ItemContainerGenerator.ContainerFromIndex(i);
+                var btn = FindVisualChild<Button>(container);
+                if (btn != null && btn.IsVisible)
+                    result.Add(btn);
+            }
+            return result;
+        }
+
+        private static T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            if (parent == null)
+                return null;
+            if (parent is T direct)
+                return direct;
+
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var found = FindVisualChild<T>(child);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        private Button EnsureSelectedButton(List<Button> leftCol, List<Button> shortcuts)
+        {
+            if (_selectedButton != null && (leftCol.Contains(_selectedButton) || shortcuts.Contains(_selectedButton)))
+                return _selectedButton;
+
+            var first = leftCol.FirstOrDefault() ?? shortcuts.FirstOrDefault();
+            SelectButton(first);
+            return first;
+        }
+
+        // Focus navigation methods for controller & keyboard support (works with or without window activation)
         public void FocusDown()
         {
             Dispatcher.Invoke(() =>
             {
+                var leftCol = GetLeftColumnButtons();
+                var shortcuts = GetShortcutButtons();
+                var current = EnsureSelectedButton(leftCol, shortcuts);
+                if (current == null)
+                    return;
 
-                UIElement focusedElement = Keyboard.FocusedElement as UIElement;
-                if (focusedElement != null)
+                int leftIdx = leftCol.IndexOf(current);
+                if (leftIdx >= 0)
                 {
-                    _logger.Log($"Moving focus from {focusedElement.GetType().Name} to next element", "SDL_NAV");
-                    focusedElement.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-                    _logger.Log($"Focus now on: {(Keyboard.FocusedElement as FrameworkElement)?.Name ?? "unknown"}", "SDL_NAV");
+                    if (leftIdx + 1 < leftCol.Count)
+                    {
+                        SelectButton(leftCol[leftIdx + 1]);
+                    }
+                    else if (shortcuts.Count > 0)
+                    {
+                        int idx = Math.Max(0, Math.Min(_lastShortcutIndex, shortcuts.Count - 1));
+                        SelectButton(shortcuts[idx]);
+                    }
+                    else
+                    {
+                        SelectButton(leftCol[0]);
+                    }
                 }
                 else
                 {
-                    _logger.Log("No element currently has focus for next navigation", "SDL_NAV");
+                    // From the shortcut bar, wrap back to the top button
+                    SelectButton(leftCol[0]);
                 }
-
             });
-}
+        }
 
         public void FocusUp()
         {
             Dispatcher.Invoke(() =>
             {
+                var leftCol = GetLeftColumnButtons();
+                var shortcuts = GetShortcutButtons();
+                var current = EnsureSelectedButton(leftCol, shortcuts);
+                if (current == null)
+                    return;
 
-                UIElement focusedElement = Keyboard.FocusedElement as UIElement;
-                if (focusedElement != null)
+                int leftIdx = leftCol.IndexOf(current);
+                if (leftIdx >= 0)
                 {
-                    _logger.Log($"Moving focus from {focusedElement.GetType().Name} to previous element", "SDL_NAV");
-                    focusedElement.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
-                    _logger.Log($"Focus now on: {(Keyboard.FocusedElement as FrameworkElement)?.Name ?? "unknown"}", "SDL_NAV");
+                    if (leftIdx > 0)
+                    {
+                        SelectButton(leftCol[leftIdx - 1]);
+                    }
+                    else if (shortcuts.Count > 0)
+                    {
+                        int idx = Math.Max(0, Math.Min(_lastShortcutIndex, shortcuts.Count - 1));
+                        SelectButton(shortcuts[idx]);
+                    }
+                    else
+                    {
+                        SelectButton(leftCol[leftCol.Count - 1]);
+                    }
                 }
                 else
                 {
-                    _logger.Log("No element currently has focus for previous navigation", "SDL_NAV");
+                    // From the shortcut bar, move up to the bottom of the left column
+                    SelectButton(leftCol[leftCol.Count - 1]);
                 }
-
             });
         }
 
@@ -399,19 +631,19 @@ namespace PlayniteGameOverlay
         {
             Dispatcher.Invoke(() =>
             {
+                var leftCol = GetLeftColumnButtons();
+                var shortcuts = GetShortcutButtons();
+                var current = EnsureSelectedButton(leftCol, shortcuts);
+                if (current == null)
+                    return;
 
-                UIElement focusedElement = Keyboard.FocusedElement as UIElement;
-                if (focusedElement != null)
+                int scIdx = shortcuts.IndexOf(current);
+                if (scIdx >= 0 && shortcuts.Count > 0)
                 {
-                    _logger.Log($"Moving focus from {focusedElement.GetType().Name} to left element", "SDL_NAV");
-                    focusedElement.MoveFocus(new TraversalRequest(FocusNavigationDirection.Left));
-                    _logger.Log($"Focus now on: {(Keyboard.FocusedElement as FrameworkElement)?.Name ?? "unknown"}", "SDL_NAV");
+                    int next = scIdx > 0 ? scIdx - 1 : shortcuts.Count - 1;
+                    _lastShortcutIndex = next;
+                    SelectButton(shortcuts[next]);
                 }
-                else
-                {
-                    _logger.Log("No element currently has focus for left navigation", "SDL_NAV");
-                }
-
             });
         }
 
@@ -419,19 +651,19 @@ namespace PlayniteGameOverlay
         {
             Dispatcher.Invoke(() =>
             {
+                var leftCol = GetLeftColumnButtons();
+                var shortcuts = GetShortcutButtons();
+                var current = EnsureSelectedButton(leftCol, shortcuts);
+                if (current == null)
+                    return;
 
-                UIElement focusedElement = Keyboard.FocusedElement as UIElement;
-                if (focusedElement != null)
+                int scIdx = shortcuts.IndexOf(current);
+                if (scIdx >= 0 && shortcuts.Count > 0)
                 {
-                    _logger.Log($"Moving focus from {focusedElement.GetType().Name} to right element", "SDL_NAV");
-                    focusedElement.MoveFocus(new TraversalRequest(FocusNavigationDirection.Right));
-                    _logger.Log($"Focus now on: {(Keyboard.FocusedElement as FrameworkElement)?.Name ?? "unknown"}", "SDL_NAV");
+                    int next = (scIdx + 1) % shortcuts.Count;
+                    _lastShortcutIndex = next;
+                    SelectButton(shortcuts[next]);
                 }
-                else
-                {
-                    _logger.Log("No element currently has focus for right navigation", "SDL_NAV");
-                }
-
             });
         }
 
@@ -439,27 +671,77 @@ namespace PlayniteGameOverlay
         {
             Dispatcher.Invoke(() =>
             {
-                if (Keyboard.FocusedElement is System.Windows.Controls.Button button)
+                var button = _selectedButton ?? Keyboard.FocusedElement as Button;
+                if (button != null)
                 {
                     _logger.Log($"Clicking button: {button.Name}", "SDL_NAV");
 
-                    // Try to invoke the Click event handler directly if available
                     if (button.Command != null && button.Command.CanExecute(button.CommandParameter))
                     {
                         button.Command.Execute(button.CommandParameter);
                     }
                     else
                     {
-                        // Create a click routed event
-                        RoutedEventArgs args = new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent);
-
-                        // Raise the event on the button
+                        RoutedEventArgs args = new RoutedEventArgs(Button.ClickEvent);
                         button.RaiseEvent(args);
                     }
                 }
                 else
                 {
-                    _logger.Log($"Focused element is not a button: {Keyboard.FocusedElement?.GetType().Name ?? "null"}", "SDL_NAV");
+                    _logger.Log("No selected button to click", "SDL_NAV");
+                }
+            });
+        }
+
+        /// <summary>
+        /// Handles keyboard navigation dispatched from GlobalKeyboardHook while the overlay is open
+        /// without foreground focus (so arrow keys / Enter / Esc still work on a keyboard).
+        /// </summary>
+        public void HandleGlobalKey(System.Windows.Forms.Keys key, bool shiftPressed)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (!IsOverlayOpen)
+                    return;
+
+                if (ViewModel.IsAchievementListOpen)
+                {
+                    var list = ViewModel.AchievementList;
+                    switch (key)
+                    {
+                        case System.Windows.Forms.Keys.Up: MoveListSelection(-1); break;
+                        case System.Windows.Forms.Keys.Down: MoveListSelection(1); break;
+                        case System.Windows.Forms.Keys.PageUp: MoveListSelection(-ListPageSize()); break;
+                        case System.Windows.Forms.Keys.PageDown: MoveListSelection(ListPageSize()); break;
+                        case System.Windows.Forms.Keys.Home: SelectListIndex(0); break;
+                        case System.Windows.Forms.Keys.End: SelectListIndex(AchievementListBox.Items.Count - 1); break;
+                        case System.Windows.Forms.Keys.Left: list.CycleFilter(-1); break;
+                        case System.Windows.Forms.Keys.Right: list.CycleFilter(1); break;
+                        case System.Windows.Forms.Keys.Tab: list.CycleFilter(shiftPressed ? -1 : 1); break;
+                        case System.Windows.Forms.Keys.H: list.RevealHidden = !list.RevealHidden; break;
+                        case System.Windows.Forms.Keys.Back:
+                        case System.Windows.Forms.Keys.Escape:
+                            CloseAchievementList();
+                            break;
+                    }
+                    return;
+                }
+
+                switch (key)
+                {
+                    case System.Windows.Forms.Keys.Up: FocusUp(); break;
+                    case System.Windows.Forms.Keys.Down: FocusDown(); break;
+                    case System.Windows.Forms.Keys.Left: FocusLeft(); break;
+                    case System.Windows.Forms.Keys.Right: FocusRight(); break;
+                    case System.Windows.Forms.Keys.Return:
+                    case System.Windows.Forms.Keys.Space:
+                        ClickFocusedElement();
+                        break;
+                    case System.Windows.Forms.Keys.Back:
+                    case System.Windows.Forms.Keys.Escape:
+                        Hide();
+                        FocusGameWindow();
+                        break;
                 }
             });
         }
@@ -491,7 +773,8 @@ namespace PlayniteGameOverlay
                 ViewModel.AchievementList.Load(gameName, achievements);
                 ViewModel.IsAchievementListOpen = true;
                 SelectListIndex(0);
-                AchievementListBox.Focus();
+                if (!KeepGameFocused && IsActive)
+                    AchievementListBox.Focus();
                 _logger.Log($"Achievement list opened: {ViewModel.AchievementList.TotalCount} items", "ACH_LIST");
             });
         }
@@ -511,8 +794,7 @@ namespace PlayniteGameOverlay
                     ViewModel.AchievementList.Clear();
                     if (IsVisible)
                     {
-                        if (AchievementPanel.IsVisible) AchievementPanel.Focus();
-                        else ReturnToGameButton.Focus();
+                        SelectButton(AchievementPanel.IsVisible ? AchievementPanel : ReturnToGameButton);
                     }
                     _logger.Log("Achievement list closed", "ACH_LIST");
                 }
@@ -698,5 +980,9 @@ namespace PlayniteGameOverlay
         public event Action OnShowPlayniteRequested;
         // Event to request showing the Overlay (to be handled by the plugin)
         public event Action OnShowOverlayRequested;
+        // Raised synchronously whenever the overlay hides or closes (plugin resumes a suspended game)
+        public event Action OverlayHidden;
+        // Raised when the user clicks the update pill in the overlay to download & install the update
+        public event Action UpdateInstallRequested;
     }
 }

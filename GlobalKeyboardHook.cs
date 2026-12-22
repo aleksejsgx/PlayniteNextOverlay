@@ -9,6 +9,12 @@ public class GlobalKeyboardHook : IDisposable
 
     public event Action<Keys, bool> KeyPressed;
 
+    /// <summary>
+    /// Optional fast synchronous filter called on key down: (key, altPressed, shiftPressed) -> true to swallow the key
+    /// so it does not reach the foreground game window. Must never block or call Dispatcher.Invoke synchronously.
+    /// </summary>
+    public Func<Keys, bool, bool, bool> KeyFilter;
+
     public GlobalKeyboardHook()
     {
         _proc = HookCallback;
@@ -17,7 +23,11 @@ public class GlobalKeyboardHook : IDisposable
 
     public void Dispose()
     {
-        UnhookWindowsHookEx(_hookID);
+        if (_hookID != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_hookID);
+            _hookID = IntPtr.Zero;
+        }
     }
 
     private IntPtr SetHook(LowLevelKeyboardProc proc)
@@ -34,9 +44,25 @@ public class GlobalKeyboardHook : IDisposable
         if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
         {
             int vkCode = Marshal.ReadInt32(lParam);
-            bool altPressed = (Control.ModifierKeys & Keys.Alt) == Keys.Alt;
+            var key = (Keys)vkCode;
+            var mods = Control.ModifierKeys;
+            bool altPressed = (mods & Keys.Alt) == Keys.Alt;
+            bool shiftPressed = (mods & Keys.Shift) == Keys.Shift;
 
-            KeyPressed?.Invoke((Keys)vkCode, altPressed);
+            var filter = KeyFilter;
+            if (filter != null)
+            {
+                try
+                {
+                    if (filter(key, altPressed, shiftPressed))
+                        return (IntPtr)1;
+                }
+                catch
+                {
+                }
+            }
+
+            KeyPressed?.Invoke(key, altPressed);
         }
 
         return CallNextHookEx(_hookID, nCode, wParam, lParam);

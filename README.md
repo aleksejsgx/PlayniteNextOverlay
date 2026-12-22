@@ -2,8 +2,6 @@
 
 **Your achievements, inside the game.** An in-game overlay for [Playnite](https://playnite.link/) that brings the full [Playnite Achievements](https://github.com/justin-delano/PlayniteAchievements) list on screen, so you can browse it with a gamepad or a mouse without ever leaving the game.
 
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
-
 Playnite Next Overlay continues [Playnite Game Overlay](https://github.com/jonosellier/PlayniteGameOverlay) by jonosellier, which has not been updated since July 2025.
 
 > **Coming from Playnite Game Overlay?** Disable or uninstall it before you install this one (Playnite, Add-ons, Extensions). Both overlays listen for the same shortcuts, and running them side by side causes conflicts. Everything the old overlay did is here, and more.
@@ -49,7 +47,7 @@ Next to the capture buttons you also get a button that opens your captures folde
 
 ## Installation
 
-1. Download `PlayniteNextOverlay_1.0.0.pext` from the [Releases](https://github.com/aleksejsgx/PlayniteNextOverlay/releases) page.
+1. Download `PlayniteNextOverlay_1.0.7.pext` from the [Releases](https://github.com/aleksejsgx/PlayniteNextOverlay/releases) page.
 2. Double-click it. Playnite opens and installs it for you.
 3. Restart Playnite when it asks.
 
@@ -58,7 +56,9 @@ For the achievement features, install [Playnite Achievements](https://github.com
 ## Getting started
 
 - Press **Alt+`** (the key left of 1), or **Start + Back** on a controller, to show or hide the overlay. The controller works in both Desktop and Fullscreen Mode, also while the game has the focus. In settings you can pick the Guide button or your own combination of 2 or 3 buttons instead, so the overlay does not clash with Steam, Moonlight or other apps. Moonlight/Sunshine streaming support is experimental: feedback welcome.
-- The version you are running is shown in a corner of the overlay and at the top of the settings page, next to a **Check for updates** link to the [releases page](https://github.com/aleksejsgx/PlayniteNextOverlay/releases).
+- By default, the overlay renders over fullscreen and HDR games without stealing focus and can pause the game while open so gamepad inputs stay inside the overlay. Both options can be toggled in settings.
+- The version you are running is shown in a corner of the overlay and at the top of the settings page. The overlay silently checks GitHub Releases once a day, keeps a clickable update badge visible when a newer release is available, and supports 1-click `.pext` updates through Playnite's installer (with a manual **Check now** button in settings).
+- The UI follows Playnite's language setting in 6 languages: English, Italian, Spanish, French, German, and Brazilian Portuguese.
 - Move with the D-pad, the left stick or the arrow keys. Press A or Enter to choose, and B or Esc to close.
 - Set your recorder's shortcuts in Playnite, under Add-ons, then Extensions settings, then Playnite Next Overlay.
 
@@ -67,6 +67,13 @@ For the achievement features, install [Playnite Achievements](https://github.com
 The [full guide](docs/USAGE.md) covers every control, the shortcut format and how the game pause works.
 
 ## Roadmap
+
+Done in 1.0.7:
+
+- [x] Non-activating fullscreen/HDR overlay mode and optional game pause while the overlay is open
+- [x] Automatic GitHub update notifications with 1-click .pext updates
+- [x] Multi-language UI (English, Italian, Spanish, French, German, Brazilian Portuguese)
+- [x] New add-on icon and cleaner wrapped settings layout
 
 Done in 1.0.4:
 
@@ -89,11 +96,11 @@ The project targets .NET Framework 4.6.2 and builds with the .NET SDK:
 
 ```powershell
 dotnet build -c Release
-powershell -File .\pack.ps1 -Destination .\PlayniteNextOverlay_1.0.4.pext
+powershell -File .\pack.ps1 -Destination .\PlayniteNextOverlay_1.0.7.pext
 ```
 
 The repository address lives in `REPOSITORY.url`, and the add-on manifests point at the same place, so update them together.
 
-## License
+## Licence
 
 MIT. See [LICENSE.txt](LICENSE.txt).

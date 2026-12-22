@@ -123,7 +123,9 @@ namespace PlayniteGameOverlay
             get
             {
                 int hours = (int)TotalPlaytime.TotalHours;
-                return $"{hours} {(hours == 1 ? "Hour" : "Hours")}";
+                return hours == 1
+                    ? Loc.Format("LOCPNO_PlaytimeHour", "{0} Hour", hours)
+                    : Loc.Format("LOCPNO_PlaytimeHours", "{0} Hours", hours);
             }
         }
 
@@ -227,6 +229,79 @@ namespace PlayniteGameOverlay
             set { _hasBattery = value; OnPropertyChanged(); }
         }
 
+        // ---- Update notification pill (1.0.7) ----
+        private bool _hasUpdate;
+        private bool _isDownloadingUpdate;
+        private string _updateVersion;
+        private string _updateReleaseUrl;
+
+        public bool HasUpdate
+        {
+            get => _hasUpdate;
+            set
+            {
+                _hasUpdate = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UpdateBadgeText));
+                OnPropertyChanged(nameof(CanInstallUpdate));
+            }
+        }
+
+        public bool IsDownloadingUpdate
+        {
+            get => _isDownloadingUpdate;
+            set
+            {
+                _isDownloadingUpdate = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UpdateBadgeText));
+                OnPropertyChanged(nameof(CanInstallUpdate));
+            }
+        }
+
+        public bool CanInstallUpdate => HasUpdate && !IsDownloadingUpdate;
+
+        public string UpdateVersion
+        {
+            get => _updateVersion;
+            set { _updateVersion = value; OnPropertyChanged(); OnPropertyChanged(nameof(UpdateBadgeText)); }
+        }
+
+        public string UpdateReleaseUrl
+        {
+            get => _updateReleaseUrl;
+            set { _updateReleaseUrl = value; OnPropertyChanged(); }
+        }
+
+        public string UpdateBadgeText
+        {
+            get
+            {
+                if (IsDownloadingUpdate)
+                    return Loc.Get("LOCPNO_UpdateDownloading", "Downloading update...");
+                return string.IsNullOrWhiteSpace(UpdateVersion)
+                    ? string.Empty
+                    : Loc.Format("LOCPNO_UpdateBadge", "Update v{0}", UpdateVersion);
+            }
+        }
+
+        public void SetUpdateStatus(UpdateCheckResult result)
+        {
+            if (result != null && result.Success && result.IsUpdateAvailable && !string.IsNullOrWhiteSpace(result.LatestVersion))
+            {
+                UpdateVersion = result.LatestVersion;
+                UpdateReleaseUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl) ? AppVersion.ReleasesUrl : result.ReleaseUrl;
+                HasUpdate = true;
+            }
+            else
+            {
+                HasUpdate = false;
+                IsDownloadingUpdate = false;
+                UpdateVersion = null;
+                UpdateReleaseUrl = null;
+            }
+        }
+
         public AchievementData LastAchievement
         {
             get => _lastAchievement;
@@ -288,11 +363,13 @@ namespace PlayniteGameOverlay
                 if (LastAchievement.UnlockDate.HasValue)
                 {
                     var span = DateTime.Now - LastAchievement.UnlockDate.Value;
-                    return span.TotalHours > 24 ? $"{(int)span.TotalDays} days ago" : $"{(int)span.TotalHours} hours ago";
+                    return span.TotalHours > 24
+                        ? Loc.Format("LOCPNO_TimeDaysAgo", "{0} days ago", (int)span.TotalDays)
+                        : Loc.Format("LOCPNO_TimeHoursAgo", "{0} hours ago", (int)span.TotalHours);
                 }
                 else
                 {
-                    return "recently";
+                    return Loc.Get("LOCPNO_TimeRecently", "recently");
                 }
             }
         }
@@ -316,6 +393,7 @@ namespace PlayniteGameOverlay
         public ICommand ShortcutButtonCommand { get; }
         public ICommand OpenAchievementListCommand { get; }
         public ICommand CloseAchievementListCommand { get; }
+        public ICommand OpenUpdateReleaseCommand { get; }
 
         // Event for showing Playnite
         public event Action<bool> ShowPlayniteRequested;
@@ -324,6 +402,7 @@ namespace PlayniteGameOverlay
         public event Action<ShortcutButtonViewModel> ExecuteShortcutRequested;
         public event Action OpenAchievementListRequested;
         public event Action CloseAchievementListRequested;
+        public event Action InstallUpdateRequested;
 
         // Constructor with design-time data support
         public OverlayWindowViewModel(bool designMode = false)
@@ -341,6 +420,11 @@ namespace PlayniteGameOverlay
                     OpenAchievementListRequested?.Invoke();
             });
             CloseAchievementListCommand = new RelayCommand(_ => CloseAchievementListRequested?.Invoke());
+            OpenUpdateReleaseCommand = new RelayCommand(_ =>
+            {
+                if (CanInstallUpdate)
+                    InstallUpdateRequested?.Invoke();
+            });
 
             if (designMode || System.ComponentModel.DesignerProperties.GetIsInDesignMode(new DependencyObject()))
             {
@@ -421,19 +505,19 @@ namespace PlayniteGameOverlay
 
                 LastAchievement = lastUnlocked ?? new AchievementData
                 {
-                    Name = "No Achievements Unlocked",
-                    Description = "Keep playing to unlock achievements",
+                    Name = Loc.Get("LOCPNO_NoAchUnlockedTitle", "No Achievements Unlocked"),
+                    Description = Loc.Get("LOCPNO_NoAchUnlockedDesc", "Keep playing to unlock achievements"),
                     IconUrl = "https://icons.veryicon.com/png/o/business/classic-icon/trophy-20.png"
                 };
 
-                UnlockPercentText = $"Unlocked {unlockedCount}/{totalAchievements} Achievements";
+                UnlockPercentText = Loc.Format("LOCPNO_UnlockedCountFormat", "Unlocked {0}/{1} Achievements", unlockedCount, totalAchievements);
             }
             else
             {
                 LastAchievement = new AchievementData
                 {
-                    Name = "No Achievements Available",
-                    Description = "This game doesn't have achievements tracked",
+                    Name = Loc.Get("LOCPNO_NoAchAvailTitle", "No Achievements Available"),
+                    Description = Loc.Get("LOCPNO_NoAchAvailDesc", "This game doesn't have achievements tracked"),
                     IconUrl = "https://icons.veryicon.com/png/o/business/classic-icon/trophy-20.png"
                 };
                 UnlockPercentText = string.Empty;
@@ -480,7 +564,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Screenshot",
+                    Title = Loc.Get("LOCPNO_Btn_Screenshot", "Screenshot"),
                     IconPath = "/PlayniteNextOverlay;component/assets/camera.png",
                     ShortcutCommand = settings.ScreenshotShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -491,7 +575,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Record",
+                    Title = Loc.Get("LOCPNO_Btn_Record", "Record"),
                     IconPath = "/PlayniteNextOverlay;component/assets/record.png",
                     ShortcutCommand = settings.RecordGameplayShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -502,7 +586,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Instant replay",
+                    Title = Loc.Get("LOCPNO_Btn_InstantReplay", "Instant replay"),
                     IconPath = "/PlayniteNextOverlay;component/assets/instant-replay.png",
                     ShortcutCommand = settings.InstantReplayShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -513,7 +597,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Recent clip",
+                    Title = Loc.Get("LOCPNO_Btn_RecentClip", "Recent clip"),
                     IconPath = "/PlayniteNextOverlay;component/assets/record-recent.png",
                     ShortcutCommand = settings.RecordRecentShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -524,7 +608,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Stream",
+                    Title = Loc.Get("LOCPNO_Btn_Stream", "Stream"),
                     IconPath = "/PlayniteNextOverlay;component/assets/stream.png",
                     ShortcutCommand = settings.StreamingShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -535,7 +619,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Performance",
+                    Title = Loc.Get("LOCPNO_Btn_Performance", "Performance"),
                     IconPath = "/PlayniteNextOverlay;component/assets/performance.png",
                     ShortcutCommand = settings.PerformanceOverlayShortcut,
                     Type = ShortcutType.KbdShortcut,
@@ -547,7 +631,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Captures",
+                    Title = Loc.Get("LOCPNO_Btn_Captures", "Captures"),
                     IconPath = "/PlayniteNextOverlay;component/assets/screenshot.png",
                     ShortcutCommand = settings.ScreenshotGalleryPath,
                     Type = ShortcutType.Gallery,
@@ -558,7 +642,7 @@ namespace PlayniteGameOverlay
             {
                 ShortcutButtons.Add(new ShortcutButtonViewModel
                 {
-                    Title = "Browser",
+                    Title = Loc.Get("LOCPNO_Btn_Browser", "Browser"),
                     IconPath = "/PlayniteNextOverlay;component/assets/browser.png",
                     ShortcutCommand = settings.WebBrowserPath,
                     Type = ShortcutType.Browser,
