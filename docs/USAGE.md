@@ -80,7 +80,7 @@ Stream starts empty, so its button stays hidden until you give it a shortcut. To
 
 ## Updates & languages
 
-- **Automatic updates.** By default, the extension checks GitHub Releases silently once per day (24-hour cache, keeping an already-detected update visible even offline, and quietly re-checking when a game starts after 24 hours). When a newer release exists, a persistent clickable badge appears in the bottom-right corner of the overlay, alongside **Check now** and **Update to vX.Y.Z** in settings. Clicking either downloads and validates the `.pext` over HTTPS and opens Playnite's native extension installer prompt (falling back to the GitHub release page if download fails).
+- **Automatic updates.** By default, the extension quietly checks GitHub Releases once per day (cached for 24 hours; can be turned off in settings). When a newer release is available, a small clickable badge appears in the bottom-right corner of the overlay, alongside **Check now** and **Update to vX.Y.Z** in settings. Clicking either downloads and validates the `.pext` over HTTPS and opens Playnite's native extension installer prompt (falling back to the GitHub release page if download fails).
 - **Languages.** The UI follows Playnite's language setting in 6 languages: English (`en_US`), Italian (`it_IT`), Spanish (`es_ES`), French (`fr_FR`), German (`de_DE`), and Brazilian Portuguese (`pt_BR`).
 
 ## Fullscreen & pausing the game

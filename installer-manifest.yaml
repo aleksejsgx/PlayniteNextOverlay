@@ -8,7 +8,7 @@ Packages:
     Changelog:
       - Fullscreen and HDR games stay focused with the new non-activating DWM overlay mode (optional classic focus fallback in settings).
       - Optional game pause as soon as the overlay opens, so controller navigation does not control the game underneath.
-      - Automatic daily GitHub update checks, persistent in-overlay update badge, and 1-click .pext updates via Playnite's native installer.
+      - Automatic daily GitHub update checks, an in-overlay update badge, and 1-click .pext updates via Playnite's native installer.
       - Localized UI in 6 languages (English, Italian, Spanish, French, German, Brazilian Portuguese).
       - New add-on icon and cleaner wrapped settings layout.
   - Version: 1.0.4
